@@ -48,6 +48,7 @@ data class ActiveUiState(
     /** Transient: last completed set was a PR (drives haptic / toast chip). */
     val lastPrSetId: String? = null,
     internal val workoutSaved: Boolean = false,
+    internal val planWeekStart: String? = null,
 ) {
     val doneCount: Int get() = exercises.sumOf { ex -> ex.sets.count { it.done } }
     val totalSets: Int get() = exercises.sumOf { it.sets.size }
@@ -158,6 +159,7 @@ class ActiveViewModel @Inject constructor(
                 _state.value = ActiveUiState(
                     workoutName = draft.workoutName.ifBlank { workoutName },
                     sessionId = sessionId,
+                    planWeekStart = draft.planWeekStart,
                     exercises = draft.exercises.map { it.toActive() },
                     weightUnit = draft.weightUnit.ifBlank { unit },
                     defaultRestSeconds = draft.defaultRestSeconds,
@@ -223,6 +225,7 @@ class ActiveViewModel @Inject constructor(
             _state.value = ActiveUiState(
                 workoutName = workoutName,
                 sessionId = sessionId,
+                planWeekStart = session?.let { plan.plan.weekStart },
                 exercises = exercises,
                 weightUnit = unit,
                 defaultRestSeconds = defaultRest,
@@ -699,7 +702,7 @@ class ActiveViewModel @Inject constructor(
                 sessionDrafts.clear()
                 // Coach week progress only for plan sessions — not routines / freeform.
                 if (MwRepository.isCoachSession(snap.sessionId)) {
-                    runCatching { repository.markSessionDone(snap.sessionId, result.workoutId) }
+                    runCatching { repository.markSessionDone(snap.sessionId, result.workoutId, snap.planWeekStart) }
                 }
                 // Optional Health Connect write (app module implements via reflection-free callback on repo side later)
                 runCatching {
@@ -859,6 +862,7 @@ class ActiveViewModel @Inject constructor(
                     workoutName = st.workoutName,
                     startedAtMs = startedAt,
                     weightUnit = st.weightUnit,
+                    planWeekStart = st.planWeekStart,
                     restSeconds = st.restSeconds,
                     defaultRestSeconds = st.defaultRestSeconds,
                     exercises = st.exercises.map { ex ->

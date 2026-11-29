@@ -8,13 +8,16 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.missionwinning.app.MainActivity
 import com.missionwinning.app.nav.RepoEntryPoint
+import com.missionwinning.core.data.CoachPlanEntity
 import com.missionwinning.core.data.MwDatabase
 import com.missionwinning.core.data.MwRepository
 import com.missionwinning.core.data.SessionDraftRepository
 import com.missionwinning.core.data.SetLogEntity
+import com.missionwinning.core.network.CoachPlanDto
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -160,6 +163,98 @@ class ShellUpgradeTest {
         await("Workout saved")
         assertNull(runBlocking { entry.drafts().load() })
     }
+
+    @Test fun finishingResumedDraftDoesNotCompleteReusedSessionIdInNewWeek() {
+        val name = startCoachDraft("2026-11-23")
+        device.pressBack()
+        await("Leave workout").click()
+        await("Resume workout")
+        assertEquals("2026-11-23", runBlocking { coachEntry().drafts().load()?.planWeekStart })
+        val newPlan = runBlocking { installCoachWeek("2026-11-30", name) }
+        await("Resume workout").click()
+        val workout = finishCoachDraft(name)
+        assertEquals(newPlan, runBlocking { cachedCoachPlan() })
+        assertEquals("seed-mon", workout.sessionId)
+    }
+
+    @Test fun finishingLegacyCoachDraftSavesLogWithoutCompletingAssignment() {
+        val name = "Legacy ${UUID.randomUUID().toString().take(8)}"
+        val plan = runBlocking {
+            val entry = coachEntry()
+            val seed = installCoachWeek("2026-11-23", name)
+            entry.drafts().save(SessionDraftRepository.DraftPayload(
+                "seed-mon", name, System.currentTimeMillis(), "kg",
+                exercises = listOf(SessionDraftRepository.DraftExercise(
+                    "pushup", "Push-up",
+                    listOf(SessionDraftRepository.DraftSet("legacy-set", "pushup", "Push-up", 0, 10, 0.0, done = true)),
+                )),
+            ))
+            seed
+        }
+        launch(preview = true)
+        await("Resume workout").click()
+        finishCoachDraft(name)
+        assertEquals(plan, runBlocking { cachedCoachPlan() })
+    }
+
+    @Test fun finishingSameWeekCoachDraftCompletesAssignment() {
+        val name = startCoachDraft("2026-11-23")
+        val workout = finishCoachDraft(name)
+        val plan = runBlocking { cachedCoachPlan() }
+        assertEquals("done", plan.sessions.single().status)
+        assertEquals(2, plan.revision)
+        runBlocking { coachEntry().repository().markSessionDone("seed-mon", workout.id, "2026-11-23") }
+        assertEquals(plan, runBlocking { cachedCoachPlan() })
+    }
+
+    private fun startCoachDraft(week: String): String {
+        val name = "Coach ${UUID.randomUUID().toString().take(8)}"
+        runBlocking {
+            coachEntry().drafts().clear()
+            installCoachWeek(week, name)
+        }
+        launch(preview = true)
+        await("Coach").click()
+        await("Start workout").click()
+        await(name)
+        await("Complete set").click()
+        await("Finish workout")
+        return name
+    }
+
+    private fun finishCoachDraft(name: String) = run {
+        await("Finish workout").click()
+        await("Workout saved")
+        runBlocking {
+            val dao = MwDatabase.get(context).dao()
+            val saved = dao.allWorkouts().single { it.workoutName == name }
+            assertEquals(1, saved.setCount)
+            assertTrue(dao.pendingOutbox(Int.MAX_VALUE).any { it.payloadJson == saved.id })
+            assertNull(coachEntry().drafts().load())
+            saved
+        }
+    }
+
+    private suspend fun coachEntry(): RepoEntryPoint {
+        val entry = EntryPointAccessors.fromApplication(context.applicationContext, RepoEntryPoint::class.java)
+        entry.repository().markIdayDone()
+        return entry
+    }
+
+    private suspend fun installCoachWeek(week: String, name: String): CoachPlanDto {
+        MwDatabase.get(context).dao().upsertCoachPlan(CoachPlanEntity(
+            json = """
+                {"plan":{"revision":1,"weekStart":"$week","daysPerWeek":1,"sessions":[
+                  {"id":"seed-mon","dayOffset":0,"kind":"strength","name":"$name",
+                   "exercises":[{"exerciseId":"pushup","sets":1,"reps":10}],"estMinutes":5,"status":"planned"}],
+                  "generatedAt":"${Instant.now()}","contextHash":"offline-seed-bodyweight-$week",
+                  "equipmentProfile":"bodyweight","weightUnit":"kg"}}
+            """.trimIndent(),
+        ))
+        return cachedCoachPlan()
+    }
+
+    private suspend fun cachedCoachPlan() = coachEntry().repository().ensureCoachPlan(preferNetwork = false).plan
 
     private fun seedCompletedDraft(): RepoEntryPoint {
         val entry = EntryPointAccessors.fromApplication(context.applicationContext, RepoEntryPoint::class.java)
