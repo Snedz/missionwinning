@@ -1,4 +1,4 @@
-# Rotated from LOG.md for `.1192`
+# LOG rotation for `.1192`
 
 ## 2026-10-22 — es + pt-BR homepage loop and comparison strings translated (`.1192`)
 

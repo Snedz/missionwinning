@@ -297,6 +297,8 @@ interface RawSet {
   startIso: string | null;
   endIso: string | null;
   durationSeconds: number;
+  /** Strong "Workout Notes" column — applied once per session. */
+  workoutNote?: string;
   exerciseName: string;
   exerciseId?: string;
   setIndex: number;
@@ -305,6 +307,8 @@ interface RawSet {
   kind: SetKind;
   rpe?: Rpe;
   note?: string;
+  /** Per-set hold/cardio seconds when the export carries them. */
+  setDurationSeconds?: number;
 }
 
 function toWebWeight(kg: number | null, lbs: number | null, units: UnitsPref): number {
@@ -364,6 +368,7 @@ function assembleWorkouts(sets: RawSet[], newId: () => string): CompletedWorkout
     }
 
     let totalVolume = 0;
+    const sessionNote = group.find((s) => s.workoutNote)?.workoutNote;
     const exercises = [...byExercise.entries()].map(([exerciseId, exSets]) => {
       const note = exSets.find((s) => s.note)?.note;
       return {
@@ -373,12 +378,21 @@ function assembleWorkouts(sets: RawSet[], newId: () => string): CompletedWorkout
           .sort((a, b) => a.setIndex - b.setIndex)
           .map((s) => {
             totalVolume += Math.max(0, s.reps * s.weight);
-            const set: { reps: number; weight: number; kind?: SetKind; rpe?: Rpe } = {
+            const set: {
+              reps: number;
+              weight: number;
+              kind?: SetKind;
+              rpe?: Rpe;
+              durationSeconds?: number;
+            } = {
               reps: s.reps,
               weight: s.weight,
             };
             if (s.kind !== 'normal') set.kind = s.kind;
             if (s.rpe) set.rpe = s.rpe;
+            if (s.setDurationSeconds != null && s.setDurationSeconds > 0) {
+              set.durationSeconds = s.setDurationSeconds;
+            }
             return set;
           }),
       };
@@ -392,6 +406,7 @@ function assembleWorkouts(sets: RawSet[], newId: () => string): CompletedWorkout
       startedAt,
       completedAt,
       durationSeconds: duration,
+      ...(sessionNote ? { sessionNote } : {}),
       exercises,
       totalVolume: Math.round(totalVolume),
     });
@@ -424,6 +439,7 @@ function parseSetTableA(records: string[][], units: UnitsPref, newId: () => stri
   const iReps = idx('reps');
   const iRpe = idx('rpe');
   const iNote = idx('exercise_notes');
+  const iDurSet = idx('duration_seconds');
   if (iTitle < 0 || iEx < 0) {
     return { workouts: [], format: 'set-table-a', skippedRows: 0, error: 'missing_columns' };
   }
@@ -434,7 +450,8 @@ function parseSetTableA(records: string[][], units: UnitsPref, newId: () => stri
     const col = (i: number) => (i >= 0 ? (cols[i] ?? '').trim() : '');
     const exerciseName = col(iEx);
     const reps = num(col(iReps));
-    if (!exerciseName || reps == null) {
+    const durationSec = iDurSet >= 0 ? num(col(iDurSet)) : null;
+    if (!exerciseName || (reps == null && durationSec == null)) {
       skipped++;
       continue;
     }
@@ -447,11 +464,13 @@ function parseSetTableA(records: string[][], units: UnitsPref, newId: () => stri
       durationSeconds: 0,
       exerciseName,
       setIndex: num(col(iSet)) ?? sets.length,
-      reps: Math.max(0, Math.round(reps)),
+      reps: Math.max(0, Math.round(reps ?? 0)),
       weight: toWebWeight(num(col(iKg)), num(col(iLbs)), units),
       kind: mapSetType(col(iType)),
       rpe: rpeNumberToCategory(num(col(iRpe))),
       note: col(iNote) || undefined,
+      setDurationSeconds:
+        durationSec != null && durationSec > 0 ? Math.max(0, Math.round(durationSec)) : undefined,
     });
   }
 
@@ -470,6 +489,8 @@ function parseSetTableB(records: string[][], units: UnitsPref, newId: () => stri
   const iReps = idx('reps');
   const iRpe = idx('rpe');
   const iNote = idx('notes');
+  const iWorkoutNotes = idx('workout notes');
+  const iSeconds = idx('seconds');
   if (iDate < 0 || iEx < 0) {
     return { workouts: [], format: 'set-table-b', skippedRows: 0, error: 'missing_columns' };
   }
@@ -480,7 +501,8 @@ function parseSetTableB(records: string[][], units: UnitsPref, newId: () => stri
     const col = (i: number) => (i >= 0 ? (cols[i] ?? '').trim() : '');
     const exerciseName = col(iEx);
     const reps = num(col(iReps));
-    if (!exerciseName || reps == null) {
+    const holdSeconds = iSeconds >= 0 ? num(col(iSeconds)) : null;
+    if (!exerciseName || (reps == null && holdSeconds == null)) {
       skipped++;
       continue;
     }
@@ -488,23 +510,27 @@ function parseSetTableB(records: string[][], units: UnitsPref, newId: () => stri
     // they fall out via the reps check above only when reps is blank, so a genuine
     // 0-rep set survives.
     const weightRaw = num(col(iWeight));
-    const rowUnit = col(iUnit).toLowerCase();
+    const rowUnit = iUnit >= 0 ? col(iUnit).toLowerCase() : '';
     const kg = rowUnit === 'kg' ? weightRaw : rowUnit ? null : units === 'metric' ? weightRaw : null;
     const lbs = rowUnit === 'lbs' || rowUnit === 'lb' ? weightRaw : rowUnit ? null : units === 'imperial' ? weightRaw : null;
     const date = col(iDate);
+    const workoutNote = iWorkoutNotes >= 0 ? col(iWorkoutNotes) : '';
     sets.push({
       workoutKey: `${col(iName)}|${date}`,
       workoutName: col(iName),
       startIso: toIso(date),
       endIso: null,
       durationSeconds: parseDurationSeconds(col(iDur)),
+      ...(workoutNote ? { workoutNote } : {}),
       exerciseName,
       setIndex: num(col(iOrder)) ?? sets.length,
-      reps: Math.max(0, Math.round(reps)),
+      reps: Math.max(0, Math.round(reps ?? 0)),
       weight: toWebWeight(kg, lbs, units),
       kind: 'normal',
       rpe: rpeNumberToCategory(num(col(iRpe))),
       note: col(iNote) || undefined,
+      setDurationSeconds:
+        holdSeconds != null && holdSeconds > 0 ? Math.max(0, Math.round(holdSeconds)) : undefined,
     });
   }
 
@@ -882,7 +908,7 @@ export function parseWorkoutCsv(
 export function mergeImportedLogs(
   existing: CompletedWorkoutLog[],
   imported: CompletedWorkoutLog[]
-): { merged: CompletedWorkoutLog[]; added: number; duplicates: number } {
+): { merged: CompletedWorkoutLog[]; added: number; duplicates: number; addedIds: string[] } {
   const keyOf = (log: CompletedWorkoutLog) => {
     const minute = log.completedAt.slice(0, 16);
     const setCount = log.exercises.reduce((n, e) => n + e.sets.length, 0);
@@ -904,5 +930,5 @@ export function mergeImportedLogs(
   const merged = [...fresh, ...existing].sort((a, b) =>
     compareKeys(b.completedAt, a.completedAt)
   );
-  return { merged, added: fresh.length, duplicates };
+  return { merged, added: fresh.length, duplicates, addedIds: fresh.map((log) => log.id) };
 }
