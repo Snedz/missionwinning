@@ -10,6 +10,8 @@ When adding a doc:
 
 ## Archived (Wave 9)
 
+- [`LOG-rotate-1193-for-1208.md`](log/LOG-rotate-1193-for-1208.md) — LOG entry rotated for `.1208` (`.1191` already on `master` from `.1207`).
+- [`.1144` large history](CONTEXT-now-1144-history.md) — Now bullet rotated for `.1208`.
 - [`.1138` Meta tests](CONTEXT-now-1138-meta-tests.md) — Now bullet rotated for `.1206`.
 - [`.1191` stale doc links](log/LOG-rotate-1191-for-1207.md) — LOG entry rotated for `.1207`.
 - [`.1185` landing fallback](log/LOG-rotate-1185-for-1206.md) — LOG entry rotated for `.1206`.
