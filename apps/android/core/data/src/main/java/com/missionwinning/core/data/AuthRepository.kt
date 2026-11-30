@@ -3,7 +3,9 @@ package com.missionwinning.core.data
 import com.missionwinning.core.network.AuthSession
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.PremiumStatusDto
+import com.missionwinning.core.network.SessionRefreshHttpException
 import com.missionwinning.core.network.SupabaseAuthClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +42,8 @@ class AuthRepository(
 
     internal fun sessionForSync(): AuthSession? = sessionRef.get()
 
+    internal suspend fun hasStoredSession(): Boolean = tokenStore.load() != null
+
     val isConfigured: Boolean get() = authClient.isConfigured
 
     /** Load disk session into memory (call from Application onCreate). */
@@ -50,17 +54,7 @@ class AuthRepository(
             _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
             return
         }
-        val live = if (session.needsRefresh()) {
-            authClient.refresh(session.refreshToken).getOrElse {
-                tokenStore.clear()
-                sessionRef.set(null)
-                _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
-                return
-            }.also { tokenStore.save(it) }
-        } else {
-            session
-        }
-        applySession(live)
+        applySession(session)
         refreshPremiumQuietly()
     }
 
@@ -77,7 +71,7 @@ class AuthRepository(
         return result
     }
 
-    suspend fun signOut() {
+    suspend fun signOut() = refreshMutex.withLock {
         tokenStore.clear()
         sessionRef.set(null)
         _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
@@ -87,31 +81,27 @@ class AuthRepository(
      * Ensure a non-expired access token when signed in.
      * On hard failure, signs out of tokens only (local logs kept).
      */
-    suspend fun ensureFreshAccessToken(): String? {
+    suspend fun ensureFreshAccessToken(): String? = refreshMutex.withLock {
         val current = tokenStore.load() ?: run {
             sessionRef.set(null)
-            return null
+            return@withLock null
         }
         if (!current.needsRefresh()) {
             sessionRef.set(current)
-            return current.accessToken
+            return@withLock current.accessToken
         }
-        return refreshMutex.withLock {
-            val again = tokenStore.load() ?: return@withLock null
-            if (!again.needsRefresh()) {
-                sessionRef.set(again)
-                return@withLock again.accessToken
-            }
-            val refreshed = authClient.refresh(again.refreshToken).getOrElse {
+        val refreshed = authClient.refresh(current.refreshToken).getOrElse { failure ->
+            if (failure is CancellationException) throw failure
+            sessionRef.set(null)
+            if (failure is SessionRefreshHttpException && failure.statusCode in setOf(400, 401)) {
                 tokenStore.clear()
-                sessionRef.set(null)
                 _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
-                return@withLock null
             }
-            tokenStore.save(refreshed)
-            applySession(refreshed)
-            refreshed.accessToken
+            return@withLock null
         }
+        tokenStore.save(refreshed)
+        applySession(refreshed)
+        refreshed.accessToken
     }
 
     suspend fun refreshPremium(): PremiumStatusDto {
@@ -131,7 +121,7 @@ class AuthRepository(
     }
 
     private fun applySession(session: AuthSession) {
-        sessionRef.set(session)
+        sessionRef.set(session.takeUnless { it.isExpired() })
         _state.value = AuthUiSnapshot(
             signedIn = true,
             email = session.email,

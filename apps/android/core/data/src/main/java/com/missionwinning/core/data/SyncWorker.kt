@@ -3,10 +3,12 @@ package com.missionwinning.core.data
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.ListenableWorker.Result
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 
 /**
  * Background sync when connected. Max retries handled by WorkManager + SyncEngine ceiling.
@@ -29,18 +31,30 @@ class SyncWorker(
                 applicationContext,
                 SyncEntryPoint::class.java,
             )
-            // Skip when signed out
-            if (entry.authRepository().accessTokenOrNull().isNullOrBlank()) {
-                return Result.success()
+            val auth = entry.authRepository()
+            runAuthenticatedSync(runAttemptCount, auth::ensureFreshAccessToken, auth::hasStoredSession) {
+                entry.syncCoordinator().flushOutbox(resetDeadLetters = false)
             }
-            entry.syncCoordinator().flushOutbox(resetDeadLetters = false)
-            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
-            if (runAttemptCount >= SyncEngine.MAX_ATTEMPTS) {
-                Result.failure()
-            } else {
-                Result.retry()
-            }
+            retrySync(runAttemptCount)
         }
     }
 }
+
+internal suspend fun runAuthenticatedSync(
+    attempt: Int,
+    freshToken: suspend () -> String?,
+    hasStoredSession: suspend () -> Boolean,
+    flush: suspend () -> Unit,
+): Result {
+    if (freshToken().isNullOrBlank()) {
+        return if (hasStoredSession()) retrySync(attempt) else Result.success()
+    }
+    flush()
+    return Result.success()
+}
+
+private fun retrySync(attempt: Int): Result =
+    if (attempt >= SyncEngine.MAX_ATTEMPTS) Result.failure() else Result.retry()

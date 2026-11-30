@@ -2,6 +2,8 @@
 
 Mission Winning stores most workout and preference data **on your device** first. Cloud sync is optional via sign-in.
 
+On Android, signing out hides account workouts without removing them. Unsynced guest workouts remain on the device. To move unlinked local workouts into your account, sign in and use **Account → Cloud sync → Recover local workouts**. Only confirm if those workouts are yours, then tap **Retry**. After upgrading, some older synced workouts may stay hidden until you sync with their original account.
+
 ## Where data lives
 
 | Data | Device (localStorage) | Cloud (Supabase) |

@@ -34,7 +34,7 @@ Legend:
 | `mobile/sync/routines` | POST | Bearer | 30/min | Batch ≤50 routine template upserts |
 | `mobile/sync/routines` | GET | Bearer | 60/min | Cursor pull routines (tombstones included) |
 | `mobile/sync/customs` | POST, GET | Bearer | 30–60/min | Custom exercises sync |
-| `mobile/sync/prefs` | POST, GET | Bearer | 30–60/min | Units/rest/equipment/bar prefs |
+| `mobile/sync/prefs` | POST, GET | Bearer | 30–60/min | Units/rest/equipment/bar prefs; POST only advances the saved revision |
 | `mobile/premium/status` | GET | Bearer (or cookie fallback) | 60/min | Super Bundle flag for native Account |
 | `mobile/premium/play-purchase` | POST | Bearer | 20/min/IP | Zod Play token. Payments off: 410, no Google verify, no enrollment. Logger never depends on this |
 | `mobile/telemetry` | POST | public (opaque install id only) | 20/min | Privacy-first weekly Android heartbeat |
