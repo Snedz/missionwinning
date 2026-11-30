@@ -61,6 +61,10 @@ Bring an existing workout CSV (English export) on **Account → Import workout C
 
 **Premium (Super Bundle):** Mission Coach weekly plan, advanced recipes/programs, guided mind sessions, and deeper guidebook content. See [premium-and-billing.md](premium-and-billing.md).
 
+## Change the web app appearance
+
+If your preview has **Account → Appearance**, choose **System** (the default), **Light**, or **Dark**. System follows your device's appearance. The choice stays in this browser; it does not change the Android app or your account on other devices.
+
 ## Next steps
 
 - [pillars.md](pillars.md) — explore all six pillars

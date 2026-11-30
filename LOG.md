@@ -1,5 +1,9 @@
 # Mission Winning — Development Log
 
+## 2026-11-30 — Web appearance preview (`.1230`)
+
+`WEB_THEME_PREVIEW=true` adds System, Light, and Dark in Account. The browser keeps the preference and applies it before hydration. The preview uses web paper/ink tokens; default surfaces, Android, and PRIVATE_MODE stay unchanged. Rotates `.1203` LOG and `.1200` Now to [docs/archive/](docs/archive/INDEX.md). Label `2026.07-unified.1230`.
+
 ## 2026-11-30 — Opt-in desktop notebook layout (`.1229`)
 
 `DESKTOP_SHELL_PREVIEW=true` enables a labelled rail, three-panel Today, split Train workspace, and multi-column Mission Coach sessions at 1024 px and up. The preview uses the existing session, logger, and plan; it does not change what they save. Default and mobile layouts stay unchanged. Label `2026.07-unified.1229`. PRIVATE_MODE stays.
@@ -53,9 +57,6 @@ Split 3 of 5 (concern 4) from #1129 (Merge Steward asked for one concern per PR)
 ## 2026-11-27 — Delete unused cinematic landing, the design-variant board and the `/forge-preview` page (`.1204`)
 
 Split 2 of 5 from #1129 (Merge Steward asked for one concern per PR). `CinematicWww`, `CinematicLogger` and `cinematic.css` had been unmounted since `.957`; they are deleted with their 15 `cine*` strings in `gateEn.ts` and the tests that only pinned them. The generated eight-variant board (`docs/design/variants/`, `scripts/build-design-variants.mts`, `scripts/design-variants/`) is deleted, and the comments in `sites/www` and `PLAN.md` that pointed at it are trimmed. `app/forge-preview/page.tsx` is gone; `/forge-preview` now permanently redirects to `/` in `next.config.js`, so old links still land, with an `@gate` e2e check. All changes are #1129's own diff for this concern. Rotates `.1189` to `docs/archive/log/LOG-rotate-1189-for-1204.md`. Label `2026.07-unified.1204`. PRIVATE_MODE stays.
-## 2026-11-27 — Delete the retired Expo prototype (`apps/mobile/`) (`.1203`)
-
-Split 1 of 5 from #1129 (Merge Steward asked for one concern per PR). `apps/mobile/` was the retired Expo flow reference, never the Play product, and its lockfile no longer resolved. The folder is deleted, along with the root `mobile` / `mobile:typecheck` scripts, the `.vercelignore` note, the Expo rows in `INDEX.md` and `AGENTS.md`, and the Expo references in `docs/ANDROID_NATIVE.md`, `docs/IOS_PLAYBOOK.md`, `docs/MOBILE_PLAYBOOK.md`, `docs/NATIVE_MOBILE.md` and `packages/mw-core/INDEX.md`. All changes are #1129's own diff for this concern. The Android app (`apps/android`), mobile APIs and `packages/mw-core` are untouched. Rotates `.1188` to `docs/archive/log/LOG-rotate-1188-for-1203.md`. Label `2026.07-unified.1203`. PRIVATE_MODE stays.
 
 Chronological record of shipped work. Newest first.
 

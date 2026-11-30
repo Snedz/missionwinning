@@ -91,9 +91,10 @@ type AccountPageProps = {
    * made the whole page a Suspense child and the served HTML became RouteLoading.
    */
   initialAuthError?: string;
+  themePreview?: boolean;
 };
 
-export function AccountPage({ initialAuthError }: AccountPageProps = {}) {
+export function AccountPage({ initialAuthError, themePreview = false }: AccountPageProps = {}) {
   const { t } = useTranslation();
   const authError = initialAuthError ? formatOAuthError(initialAuthError) : null;
   const router = useRouter();
@@ -399,6 +400,7 @@ export function AccountPage({ initialAuthError }: AccountPageProps = {}) {
       />
 
       <ProfilePreferencesCard
+        themePreview={themePreview}
         units={units}
         onSaveUnits={saveUnits}
         goals={goals}

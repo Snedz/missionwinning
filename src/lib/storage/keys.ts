@@ -171,6 +171,7 @@ export const STORAGE_KEYS = {
   langExplicit: 'mw_lang_explicit',
   /** Explicit first-visit language choice (not detector drift). */
   localeChoice: 'mw_locale_choice',
+  webTheme: 'mw_web_theme',
   /** ISO country from first-visit region picker. */
   countryPref: 'mw_country_pref',
   regionDefaults: 'mw_region_defaults_v1',

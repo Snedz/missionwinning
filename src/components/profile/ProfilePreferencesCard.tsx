@@ -3,8 +3,38 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ProfileLanguageSwitcher } from '@/components/profile/ProfileLanguageSwitcher';
+import { useEffect, useState } from 'react';
+import { readWebTheme, setWebTheme, type WebTheme } from '@/lib/webTheme';
+
+function ProfileThemePreference() {
+  const { t } = useTranslation();
+  const [theme, setTheme] = useState<WebTheme>('system');
+  useEffect(() => setTheme(readWebTheme()), []);
+  return (
+    <div className="house-card space-y-3">
+      <label className="block text-2xl font-semibold leading-none tracking-tight" htmlFor="profile-theme">
+        {t('appearanceTheme')}
+      </label>
+      <select
+        className="house-field min-h-[44px]"
+        id="profile-theme"
+        value={theme}
+        onChange={(event) => {
+          const value = event.currentTarget.value as WebTheme;
+          setWebTheme(value);
+          setTheme(value);
+        }}
+      >
+        <option value="system">{t('appearanceSystem')}</option>
+        <option value="light">{t('appearanceLight')}</option>
+        <option value="dark">{t('appearanceDark')}</option>
+      </select>
+    </div>
+  );
+}
 
 type ProfilePreferencesCardProps = {
+  themePreview: boolean;
   units: 'metric' | 'imperial';
   onSaveUnits: (units: 'metric' | 'imperial') => void;
   goals: string;
@@ -13,6 +43,7 @@ type ProfilePreferencesCardProps = {
 };
 
 export function ProfilePreferencesCard({
+  themePreview,
   units,
   onSaveUnits,
   goals,
@@ -23,6 +54,7 @@ export function ProfilePreferencesCard({
 
   return (
     <>
+      {themePreview && <ProfileThemePreference />}
       <div className="house-card space-y-3" data-testid="account-units-card">
         <h3 className="text-2xl font-semibold leading-none tracking-tight">
           {t('units', { defaultValue: 'Units' })}

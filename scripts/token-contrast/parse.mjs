@@ -226,7 +226,7 @@ export function parseTokens(cssText) {
       if (!selector) continue;
       const darkSelector =
         /\.dark\b/.test(selector) ||
-        /\[data-theme\s*=\s*["']?dark["']?\]/i.test(selector);
+        /\[data-(?:web-)?theme\s*=\s*["']?dark["']?\]/i.test(selector);
       const rootSelector = selector.includes(':root');
       const targetIsDark = dark || darkSelector;
       if (!targetIsDark && !rootSelector) continue;
@@ -419,6 +419,11 @@ export function pairTokens(tokens) {
   for (const key of keys) {
     if (key === '--foreground') {
       add(key, '--background');
+      continue;
+    }
+    if (key === '--primary-foreground' && has('--primary-fill')) {
+      add(key, '--primary-fill');
+      add(key, '--primary-fill-hover');
       continue;
     }
     if (key === '--color-foreground') {
