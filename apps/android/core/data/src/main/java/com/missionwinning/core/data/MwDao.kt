@@ -189,12 +189,12 @@ interface MwDao {
     """)
     suspend fun workoutOutbox(ownerId: String, limit: Int = 100): List<SyncOutboxEntity>
 
-    @Query("SELECT COUNT(*) FROM workout_logs WHERE (ownerId IS NULL OR ownerId = '') AND syncStatus IN ('pending', 'failed')")
+    @Query("SELECT COUNT(*) FROM workout_logs WHERE ownerId IS NULL AND syncStatus = 'pending' AND deletedAt IS NULL")
     suspend fun recoverableWorkoutCount(): Int
 
     @Query("""
         UPDATE workout_logs SET ownerId = :ownerId, syncStatus = 'pending'
-        WHERE (ownerId IS NULL OR ownerId = '') AND syncStatus IN ('pending', 'failed')
+        WHERE ownerId IS NULL AND syncStatus = 'pending' AND deletedAt IS NULL
           AND :ownerId = $WORKOUT_OWNER
     """)
     suspend fun recoverWorkouts(ownerId: String): Int
