@@ -24,6 +24,7 @@ type Props = {
   rationaleHints?: SessionRationaleHints;
   /** sheet — first paint, the one session. week — Show all. */
   mode?: 'week' | 'sheet';
+  showWeek?: boolean;
   plan?: CoachPlan;
   coachCtx?: CoachContext;
   onPlateauSwap?: (fromExerciseId: string, toExerciseId: string) => boolean;
@@ -37,6 +38,7 @@ export function CoachPlanSessionGrid({
   onSwapExercise,
   rationaleHints,
   mode = 'week',
+  showWeek = false,
   plan,
   coachCtx,
   onPlateauSwap,
@@ -44,7 +46,7 @@ export function CoachPlanSessionGrid({
 }: Props) {
   const bossId = resolveCoachBossSessionId(sessions, todayOffset);
   const rows =
-    mode === 'sheet'
+    mode === 'sheet' && !showWeek
       ? coachSheetSessions(sessions, todayOffset)
       : sessions.slice().sort((a, b) => a.dayOffset - b.dayOffset);
 
