@@ -79,8 +79,7 @@ class SyncEngine(
                 pullRoutines()
                 pushCustoms()
                 pullCustoms()
-                pushPrefs()
-                pullPrefs()
+                syncPrefs()
             }.exceptionOrNull()?.message
         }
 
@@ -278,28 +277,45 @@ class SyncEngine(
         lastCustomsMerged++
     }
 
-    private suspend fun pushPrefs() {
+    private suspend fun syncPrefs() {
         val client = api ?: return
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 1
-        val prefs = SyncPrefsDto(
-            weightUnit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT) ?: "kg",
-            defaultRestSeconds = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull() ?: 60,
-            equipment = dao.getPref(MwRepository.KEY_EQUIPMENT) ?: "bodyweight",
-            barWeightKg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull() ?: 20.0,
-            barWeightLb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull() ?: 45.0,
-            revision = localRev,
-            updatedAt = java.time.Instant.now().toString(),
-        )
-        client.pushPrefs(prefs).onSuccess {
-            dao.setPref(PrefEntity(KEY_PREFS_REVISION, localRev.toString()))
+        val remote = client.pullPrefs().getOrThrow().prefs
+        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
+        if (remote != null && remote.revision >= (localRev ?: 0)) {
+            applyRemotePrefs(remote)
+            return
+        }
+        val prefs = db.withTransaction {
+            val unit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT)
+            val rest = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull()
+            val equipment = dao.getPref(MwRepository.KEY_EQUIPMENT)
+            val kg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull()
+            val lb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull()
+            val revision = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
+            if (revision == null && unit == null && rest == null && equipment == null && kg == null && lb == null) {
+                return@withTransaction null
+            }
+            SyncPrefsDto(
+                weightUnit = unit ?: "kg",
+                defaultRestSeconds = rest ?: 60,
+                equipment = equipment ?: "bodyweight",
+                barWeightKg = kg ?: 20.0,
+                barWeightLb = lb ?: 45.0,
+                revision = revision ?: 1,
+                updatedAt = java.time.Instant.now().toString(),
+            )
+        } ?: return
+        client.pushPrefs(prefs).getOrThrow()
+        db.withTransaction {
+            if (dao.getPref(KEY_PREFS_REVISION) == null) {
+                dao.setPref(PrefEntity(KEY_PREFS_REVISION, prefs.revision.toString()))
+            }
         }
     }
 
-    private suspend fun pullPrefs() {
-        val client = api ?: return
-        val remote = client.pullPrefs().getOrNull()?.prefs ?: return
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 0
-        if (remote.revision <= localRev) return
+    private suspend fun applyRemotePrefs(remote: SyncPrefsDto) = db.withTransaction {
+        val revisionNow = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 0
+        if (remote.revision < revisionNow) return@withTransaction
         dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, remote.weightUnit))
         dao.setPref(PrefEntity(MwRepository.KEY_DEFAULT_REST, remote.defaultRestSeconds.toString()))
         dao.setPref(PrefEntity(MwRepository.KEY_EQUIPMENT, remote.equipment))
