@@ -1,4 +1,4 @@
-# CONTEXT rotation for `.1232`
+# CONTEXT rotation for `.1233`
 
 Superseded by the current [CONTEXT](../../CONTEXT.md).
 

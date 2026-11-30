@@ -1,4 +1,4 @@
-# LOG rotation for `.1232`
+# LOG rotation for `.1233`
 
 ## 2026-11-27 — Delete the retired Expo prototype (`apps/mobile/`) (`.1203`)
 
