@@ -8,9 +8,14 @@ import { currentWeekStart, todayDayOffset } from '@/lib/coach/splitPlanner';
 import type { CoachPlan } from '@/lib/coach/types';
 import { readAccountCoachWeek } from '@/lib/coachSync';
 import { readStorageOwner } from '@/lib/storage/athleteLocalState';
+import { calendarDaysBetween } from '@/lib/time/localDate';
 
 export function pickCoachToday(plan: CoachPlan, weekStart: string, today?: string): CoachSessionLike | null {
   if (plan.weekStart !== weekStart) return null;
+  if (today) {
+    const offset = calendarDaysBetween(weekStart, today);
+    if (offset < 0 || offset > 6) return null;
+  }
   const session = plan.sessions.find((s) => s.dayOffset === todayDayOffset(weekStart, today));
   if (!session || session.status === 'done' || !session.exercises?.length) return null;
   return {
@@ -21,13 +26,13 @@ export function pickCoachToday(plan: CoachPlan, weekStart: string, today?: strin
   };
 }
 
-export function peekCoachToday(): CoachSessionLike | null {
+export function peekCoachToday(now = new Date()): CoachSessionLike | null {
   if (typeof window === 'undefined') return null;
   try {
     const plan = loadPlan();
     if (!plan) return null;
     const owner = readStorageOwner();
-    const accountWeek = owner ? readAccountCoachWeek(owner) : null;
+    const accountWeek = owner ? readAccountCoachWeek(owner, now) : null;
     if (owner && !accountWeek) return null;
     return pickCoachToday(plan, accountWeek?.weekStart ?? currentWeekStart(), accountWeek?.today);
   } catch {

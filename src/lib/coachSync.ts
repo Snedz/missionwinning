@@ -2,8 +2,10 @@ import { loadSupabase } from '@/lib/supabaseLazy';
 import { archivePlan, loadPlan, isTasterUsed, savePlan } from '@/lib/coach/storage';
 import type { CoachPlan } from '@/lib/coach/types';
 import { enqueue, registerHandler } from '@/lib/sync/outbox';
-import { isLocalDateKey } from '@/lib/time/localDate';
+import { isLocalDateKey, zonedDateKey } from '@/lib/time/localDate';
 import { readStorageOwner } from '@/lib/storage/athleteLocalState';
+import { STORAGE_KEYS } from '@/lib/storage/keys';
+import { readJson, writeJson } from '@/lib/storage/safeStorage';
 
 interface AccountCoachWeek {
   timezone: string;
@@ -12,10 +14,15 @@ interface AccountCoachWeek {
 }
 
 export const COACH_ACCOUNT_WEEK_CHANGED = 'mw-coach-account-week-changed';
-let accountWeek: { userId: string; week: AccountCoachWeek } | null = null;
-
-export function readAccountCoachWeek(userId: string): AccountCoachWeek | null {
-  return accountWeek?.userId === userId ? accountWeek.week : null;
+export function readAccountCoachWeek(userId: string, now = new Date()): AccountCoachWeek | null {
+  const cached = readJson<{ userId: string; week: Omit<AccountCoachWeek, 'today'> } | null>(STORAGE_KEYS.coachAccountWeek, null);
+  if (cached?.userId !== userId || typeof cached.week?.timezone !== 'string' ||
+      !isLocalDateKey(cached.week.weekStart)) return null;
+  try {
+    return { ...cached.week, today: zonedDateKey(now, cached.week.timezone) };
+  } catch {
+    return null;
+  }
 }
 
 export function requestAccountCoachWeek(userId: string): void {
@@ -59,7 +66,10 @@ async function resolveAccountCoachWeek(payload: unknown): Promise<boolean> {
   }
   const liveOwner = readStorageOwner();
   if (liveOwner && liveOwner !== user.id) return false;
-  accountWeek = { userId: user.id, week: { timezone: row.timezone, today: row.today, weekStart: row.week_start } };
+  writeJson(STORAGE_KEYS.coachAccountWeek, {
+    userId: user.id,
+    week: { timezone: row.timezone, weekStart: row.week_start },
+  });
   window.dispatchEvent(new Event(COACH_ACCOUNT_WEEK_CHANGED));
   return true;
 }

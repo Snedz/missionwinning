@@ -110,6 +110,7 @@ export const STORAGE_KEYS = {
   // ── Coach (wedge) ──
   coachPlan: 'mw_coach_plan',
   coachPlanArchive: 'mw_coach_plan_archive',
+  coachAccountWeek: 'mw_coach_account_week',
   coachTasterUsed: 'mw_coach_taster_used',
   daysPerWeek: 'mw_days_per_week',
   preferredDays: 'mw_preferred_days',

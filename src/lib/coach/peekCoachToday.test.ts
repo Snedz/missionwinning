@@ -4,6 +4,9 @@ import { peekCoachToday, pickCoachToday } from './peekCoachToday.ts';
 import { archivePlan, clearPlan, loadArchivedPlan, loadPlan, resolveCoachWeek, savePlan } from './storage.ts';
 import { currentWeekStart, todayDayOffset } from './splitPlanner.ts';
 import type { CoachPlan } from './types.ts';
+import { bindStorageOwner } from '@/lib/storage/athleteLocalState';
+import { STORAGE_KEYS } from '@/lib/storage/keys';
+import { writeJson } from '@/lib/storage/safeStorage';
 
 function installStorage(): () => void {
   const map = new Map<string, string>();
@@ -71,6 +74,26 @@ function planWithToday(status: 'planned' | 'done'): CoachPlan {
 }
 
 describe('cached Coach week', () => {
+  it('reads the saved account calendar on Today without opening Coach after a reload', () => {
+    const restore = installStorage();
+    try {
+      bindStorageOwner('athlete');
+      writeJson(STORAGE_KEYS.coachAccountWeek, {
+        userId: 'athlete',
+        week: { timezone: 'Pacific/Kiritimati', weekStart: '2026-07-06' },
+      });
+      const plan = planWithToday('planned');
+      plan.weekStart = '2026-07-06';
+      plan.sessions[0]!.dayOffset = 0;
+      savePlan(plan);
+      assert.equal(peekCoachToday(new Date('2026-07-05T12:05:00Z'))?.name, 'Peek Upper');
+      assert.equal(peekCoachToday(new Date('2026-07-12T12:05:00Z')), null);
+      bindStorageOwner('other-athlete');
+      assert.equal(peekCoachToday(new Date('2026-07-05T12:05:00Z')), null);
+    } finally {
+      restore();
+    }
+  });
   it('keeps an existing archive when local completion reconciliation ties its revision', () => {
     const restore = installStorage();
     try {

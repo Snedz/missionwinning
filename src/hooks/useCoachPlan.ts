@@ -18,7 +18,7 @@ import {
 import { generateWeek } from '@/lib/coach/planEngine';
 import { adaptPlan, adaptForEquipmentChange, reconcileArchivedCompletions, regenerateFutureSessions } from '@/lib/coach/adapt';
 import { currentWeekStart, todayDayOffset } from '@/lib/coach/splitPlanner';
-import { localDateKey } from '@/lib/time/localDate';
+import { calendarDaysBetween, localDateKey } from '@/lib/time/localDate';
 import {
   loadPlan,
   loadArchivedPlan,
@@ -60,7 +60,12 @@ export function useCoachPlan(openCoach = false) {
   );
 
   const today = accountWeek?.today ?? localDateKey();
-  const resolvedWeek = resolveCoachWeek(userId, accountWeek?.weekStart, currentWeekStart());
+  const accountOffset = accountWeek ? calendarDaysBetween(accountWeek.weekStart, accountWeek.today) : -1;
+  const resolvedWeek = resolveCoachWeek(
+    userId,
+    accountOffset >= 0 && accountOffset < 7 ? accountWeek?.weekStart : undefined,
+    currentWeekStart(),
+  );
   const weekStart = resolvedWeek ?? plan?.weekStart ?? currentWeekStart();
   const todayOffset = todayDayOffset(weekStart, today);
   const tasterUsed = isTasterUsed();
