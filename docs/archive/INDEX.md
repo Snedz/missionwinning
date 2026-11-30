@@ -10,8 +10,8 @@ When adding a doc:
 
 ## Archived (Wave 9)
 
-- [`.1200` Now rotation](CONTEXT-now-1200-for-1234.md) — Now bullet archived for `.1234`.
-- [`.1203` LOG rotation](log/LOG-rotate-1203-for-1234.md) — oldest LOG entry archived for `.1234`.
+- [`.1200` Now rotation](CONTEXT-now-1200-for-1235.md) — Now bullet archived for `.1235`.
+- [`.1203` LOG rotation](log/LOG-rotate-1203-for-1235.md) — oldest LOG entry archived for `.1235`.
 
 - [`.1199` Now rotation](CONTEXT-now-1199-for-1229.md) — Now bullet archived for `.1229`.
 - [`.1202` LOG rotation](log/LOG-rotate-1202-for-1229.md) — oldest LOG entry archived for `.1229`.

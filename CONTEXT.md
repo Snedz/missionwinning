@@ -16,7 +16,7 @@ One screen of truth for any AI tool or human joining cold. Read this, then [AGEN
 
 ---
 
-## Now (2026-11-30 · web `2026.07-unified.1234` · Android `1.24.1`)
+## Now (2026-11-30 · web `2026.07-unified.1235` · Android `1.24.1`)
 > The ONLY "where we are" block in the repo — [ORCHESTRATION.md](ORCHESTRATION.md) points here.
 >
 > **Budget: ≤25 bullets.** Enforced by `src/lib/contextBudget.test.ts`. When over,
@@ -44,7 +44,7 @@ One screen of truth for any AI tool or human joining cold. Read this, then [AGEN
 > | gitleaks | **green — and scanning for the first time.** It had never scanned anything: on a `pull_request` event the action lists the PR's commits, the job declared no `permissions:` block, and it 403'd (`pull_requests=read`) before opening a file. Fixed by a `permissions:` block (`.224` carrying `.255`). It scans **only the PR's own commits**, so commit `8ea3527a`'s real Solana treasury address — scrubbed from the working file, still in history — is out of its scope. That finding stands, deliberately not allowlisted; it was never what made this check red. |
 > | Privacy / security program | **Landed `.778`** — [docs/security/PROGRAM_STATUS.md](docs/security/PROGRAM_STATUS.md). Invite-bound gate, health-bucket, DSAR, territory fail-closed. OTP-without-click can leave a ghost user. Not a cert. |
 
-- **`.1234`:** (`2026.07-unified.1234`) **Web appearance preview** — `WEB_THEME_PREVIEW=true` adds browser-local System, Light, and Dark under Account, with paper/ink tokens applied before first paint. Appearance survives sign-out, and dark red fills keep white labels readable. Default surfaces, Android, and PRIVATE_MODE stay unchanged.
+- **`.1235`:** (`2026.07-unified.1235`) **Web appearance preview** — `WEB_THEME_PREVIEW=true` adds browser-local System, Light, and Dark under Account, with paper/ink tokens applied before first paint. Appearance survives sign-out, and dark red fills keep white labels readable. Default surfaces, Android, and PRIVATE_MODE stay unchanged.
 - **`.1229`:** (`2026.07-unified.1229`) **Desktop notebook preview** — Today, Train, and Mission Coach get a paper/ink rail and wider layouts at 1024 px and up when `DESKTOP_SHELL_PREVIEW=true`. Default and narrow layouts stay unchanged.
 - **`.1228`:** (`2026.07-unified.1228`) **Cinematic Forge remix preview** — `LANDING_V2_PREVIEW=true` or `/?landing=v2` outside Vercel Production selects the photo-led landing after the unchanged private gate. Forge and its intro door stay the default. The preview links directly to guest Train and samples Mission Coach without saving workouts.
 - **`.1227`:** (`2026.07-unified.1227`) **Scout P0-1 — `/welcome` Log a set enters Train** — Cold door `<Link href="/active" role="button">` with `runWelcomeBegin`: hard nav when I-Day persisted, `router.push` when storage is in-memory; Welcome no longer imports `workoutStore` on first paint. `welcomeBegin.test.ts` + gated e2e. #1156 on `master` after #1136/#1140. PRIVATE_MODE stays.
