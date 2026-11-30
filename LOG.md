@@ -1,8 +1,8 @@
 # Mission Winning — Development Log
 
-## 2026-11-30 — Roll over Android Coach in the account training timezone (`.1234`)
+## 2026-11-30 — Roll over Android Coach in the account training timezone (`.1235`)
 
-Android previews a new Coach week using the account calendar, keeps the offline cached week, and preserves prior completions. Apply the account-week server migration before enabling signed-in rollover. PRIVATE_MODE stays. Label `2026.07-unified.1234`. [`.1203` LOG rotation](docs/archive/log/LOG-rotate-1203-for-1234.md).
+Android previews a new Coach week using the account calendar, keeps the offline cached week, and preserves prior completions. Apply the account-week server migration before enabling signed-in rollover. PRIVATE_MODE stays. Label `2026.07-unified.1235`. [`.1203` LOG rotation](docs/archive/log/LOG-rotate-1203-for-1235.md).
 
 ## 2026-11-30 — Opt-in desktop notebook layout (`.1229`)
 
