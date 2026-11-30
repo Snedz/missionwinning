@@ -644,6 +644,11 @@
     animation: victory-lock 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* Session locked — ink scrim; token form passes check-design-system. */
+  .victory-dialog-scrim {
+    background-color: hsl(var(--neutral-900) / 0.88);
+  }
+
 
   @keyframes score-tick {
     from {
