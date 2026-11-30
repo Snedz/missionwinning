@@ -5,6 +5,7 @@ import { formatWorkoutVolumeDisplay, sumWorkingReps } from '@/lib/workout/volume
 describe('formatWorkoutVolumeDisplay', () => {
   it('shows reps when tonnage is zero', () => {
     const out = formatWorkoutVolumeDisplay(0, 24, 'lbs', (n) => String(n));
+    assert.equal(out.label, '24 reps');
     assert.equal(out.value, '24');
     assert.equal(out.unit, 'reps');
   });
@@ -13,6 +14,7 @@ describe('formatWorkoutVolumeDisplay', () => {
     const out = formatWorkoutVolumeDisplay(1200, 0, 'kg', (n) => String(n));
     assert.equal(out.value, '1200');
     assert.equal(out.unit, 'kg');
+    assert.equal(out.label, '1200 kg');
   });
 });
 

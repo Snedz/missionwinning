@@ -18,6 +18,7 @@ Root-level `@/lib/{name}` paths re-export from here for compatibility — prefer
 2c. `customExercise.ts` — named custom on the live picker (`.990`). Local notebook. Unlimited. Empty invents nothing.  
 3. `superset.ts` — group of two or more (`groupWithNext` / `unpair` / `pairMark` A1/A2/A3), advance after log, rest gate, rest identity on first peer (`.749` / `.980` / concern `.979`); History edit can pair / unpair a finished log (`.1047`)  
 4. `nextSetTargets.ts` — set-table-style next set suggestions  
+4b. `midSessionLoadRecalc.ts` — coach mid-session load swap → equivalent rep targets (`.1207`); `midSessionLoadRecalcCue.ts` formats inline cue  
 5. `percentLoad.ts` — a team-training app-style % of e1RM → absolute weight (`loadPct`)
 5b. `setRowPercent.ts` — optional % of a **known** 1-rep max on the live set row (`.981`). History edit can correct a logged `loadPct` (`.1044`). Empty invents nothing. Not Epley.  
 6. `workoutTemplate.ts` — template → logged sets  
@@ -118,6 +119,7 @@ Root-level `@/lib/{name}` paths re-export from here for compatibility — prefer
 | `customExercise.test.ts` | Named custom on live picker; unlimited; catalog miss does not unmount; empty invents nothing (`.990`) |
 | `superset.test.ts` | Group persist, A1/A2/A3 marks, advance, rest gate, first-peer rest (`.749` / `.980` / concern `.979`) |
 | `nextSetTargets.test.ts` | Progression targets |
+| `midSessionLoadRecalc.test.ts` | e1RM/volume equivalency, clamps, revert, logged-set preservation |
 | `percentLoad.test.ts` | e1RM max, % → weight, scale |
 | `workoutTemplate.test.ts` | Template logging |
 | `workoutPr.test.ts` | PR detection |

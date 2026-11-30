@@ -28,6 +28,7 @@ import {
 } from '@/lib/coach/storage';
 import type { CoachPlan } from '@/lib/coach/types';
 import { adjustTodaySession, type SessionConstraint } from '@/lib/coach/adjust';
+import { applyPlateauSwapInPlan, undoLastPlateauSwapInPlan } from '@/lib/coach/plateauSwap';
 import { swapExerciseInPlan } from '@/lib/workout/garageSwap';
 import { scheduleCoachPush } from '@/lib/coachSync';
 import { hasParqScreen } from '@/lib/journey/parqIntake';
@@ -62,7 +63,7 @@ export function useCoachPlan() {
   // same-week on-demand regen stays premium (see generate()).
   const locked = false;
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async (isCurrent: () => boolean) => {
     let existing = loadPlan();
 
     if (!existing) {
@@ -101,17 +102,17 @@ export function useCoachPlan() {
      * `todayOffset` above was already derived from the real clock and used three
      * lines down — the date was in scope the whole time.
      */
-    let next = adaptPlan(existing, ctx, localDateKey());
-    next = adaptForEquipmentChange(next, ctx, todayOffset);
+    const adapted = adaptPlan(existing, ctx, localDateKey());
+    const fatigued = premium && ctx.bodyScores.strain >= 70 && todayOffset < 6
+      ? regenerateFutureSessions(adapted, ctx, todayOffset)
+      : adapted;
 
-    if (premium && ctx.bodyScores.strain >= 70 && todayOffset < 6) {
-      const regen = regenerateFutureSessions(next, ctx, todayOffset);
-      if (regen.revision !== next.revision) {
-        next = regen;
-        track('coach_plan_regenerated_fatigue', { strain: ctx.bodyScores.strain });
-      }
+    const next = await adaptForEquipmentChange(fatigued, ctx, todayOffset);
+    if (!isCurrent()) return;
+
+    if (fatigued !== adapted) {
+      track('coach_plan_regenerated_fatigue', { strain: ctx.bodyScores.strain });
     }
-
     if (next.revision !== existing.revision) {
       track('coach_plan_adapted', { revision: next.revision });
       savePlan(next);
@@ -143,14 +144,25 @@ export function useCoachPlan() {
   }, []);
 
   useEffect(() => {
+    let generation = 0;
     setLoading(true);
-    refresh();
-    setLoading(false);
 
-    const onChange = () => refresh();
+    const onChange = () => {
+      const current = ++generation;
+      const isCurrent = () => current === generation;
+      void refresh(isCurrent)
+        .catch(() => {
+          if (isCurrent()) setPlan(loadPlan());
+        })
+        .finally(() => {
+          if (isCurrent()) setLoading(false);
+        });
+    };
     window.addEventListener('mw-coach-plan-changed', onChange);
     window.addEventListener('storage', onChange);
+    onChange();
     return () => {
+      generation++;
       window.removeEventListener('mw-coach-plan-changed', onChange);
       window.removeEventListener('storage', onChange);
     };
@@ -216,6 +228,30 @@ export function useCoachPlan() {
     [plan, weekStart]
   );
 
+  /** 1-tap plateau swap across all open sessions — does not touch workout history. */
+  const applyPlateauSwap = useCallback(
+    (fromExerciseId: string, toExerciseId: string): CoachPlan | null => {
+      if (!plan || plan.weekStart !== weekStart) return null;
+      const next = applyPlateauSwapInPlan(plan, ctx, fromExerciseId, toExerciseId);
+      if (!next) return null;
+      savePlan(next);
+      scheduleCoachPush();
+      setPlan(next);
+      return next;
+    },
+    [plan, weekStart, ctx]
+  );
+
+  const undoPlateauSwap = useCallback((): CoachPlan | null => {
+    if (!plan || plan.weekStart !== weekStart) return null;
+    const next = undoLastPlateauSwapInPlan(plan, ctx);
+    if (!next) return null;
+    savePlan(next);
+    scheduleCoachPush();
+    setPlan(next);
+    return next;
+  }, [plan, weekStart, ctx]);
+
   return {
     plan: plan?.weekStart === weekStart ? plan : locked ? plan : null,
     loading: plan ? false : loading || premiumLoading,
@@ -232,5 +268,7 @@ export function useCoachPlan() {
     refresh,
     adjustToday,
     swapSessionExercise,
+    applyPlateauSwap,
+    undoPlateauSwap,
   };
 }
