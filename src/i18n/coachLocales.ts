@@ -198,6 +198,8 @@ type CoachStrings = {
    */
   coachWhySteadyWeek: string;
   coachWhyPlateauDeload: string;
+  coachPlateauSwapOneTap: string;
+  coachPlateauSwapUndo: string;
   coachWhyDeload: string;
   coachWhyRecovery: string;
   coachWhyBodyweightReps: string;
@@ -572,6 +574,8 @@ const en: CoachStrings = {
   coachWhyHoldHard: 'Hard sets — hold load and consolidate.',
   coachWhySteadyWeek: 'Big week against your own recent average — holding here.',
   coachWhyPlateauDeload: 'No new best in a month — lighter week to rebuild from.',
+  coachPlateauSwapOneTap: 'Swap {{from}} → {{to}}',
+  coachPlateauSwapUndo: 'Undo last swap',
   coachWhyDeload: 'Recovery week — lighter load, same patterns.',
   coachWhyRecovery: 'Mobility and activation for better training.',
   coachWhyBodyweightReps: 'Add reps until the set feels challenging.',
