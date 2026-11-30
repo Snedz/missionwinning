@@ -10,8 +10,10 @@ When adding a doc:
 
 ## Archived (Wave 9)
 
-- [`CONTEXT-now-1145-vs-last.md`](CONTEXT-now-1145-vs-last.md) — Now bullet rotated for `.1209` (Strong/Hevy CSV import ship).
-- [`LOG-rotate-1206-for-1209.md`](log/LOG-rotate-1206-for-1209.md) — LOG entry rotated for `.1209`.
+- [`.1183` Now rotation](CONTEXT-now-1183-for-1222.md) — Now bullet archived for `.1222`.
+- [`.1195` LOG rotation](log/LOG-rotate-1195-for-1222.md) — oldest LOG entry archived for `.1222`.
+- [`.1145` Now rotation](CONTEXT-now-1145-for-1221.md) — Now bullets archived for `.1221`.
+- [`.1194` LOG rotation](log/LOG-rotate-1194-for-1221.md) — oldest LOG entry archived for `.1221`.
 - [`LOG-rotate-1193-for-1208.md`](log/LOG-rotate-1193-for-1208.md) — LOG entry rotated for `.1208` (`.1191` already on `master` from `.1207`).
 - [`.1144` large history](CONTEXT-now-1144-history.md) — Now bullet rotated for `.1208`.
 - [`.1138` Meta tests](CONTEXT-now-1138-meta-tests.md) — Now bullet rotated for `.1206`.
