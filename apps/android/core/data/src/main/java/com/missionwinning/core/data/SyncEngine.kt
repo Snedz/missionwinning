@@ -288,7 +288,11 @@ class SyncEngine(
                 dao.getPref(KEY_PREFS_BASELINE)?.let { json.decodeFromString<SyncPrefsDto>(it) }
             } else null
             val local = readLocalPrefs()
-            val pendingEdits = dao.pendingPrefs(session.userId)
+            val recordedEdits = dao.pendingPrefs(session.userId)
+            val pendingEdits = if (baseline == null) recordedEdits else recordedEdits.filter { (key, value) ->
+                baseline.withPendingPrefs(mapOf(key to value)) != baseline
+            }
+            if (recordedEdits != pendingEdits) dao.savePendingPrefs(session.userId, pendingEdits)
             val target = if (remote == null) local else if (baseline != null && local != null) {
                 mergePrefChanges(local, baseline, remote)
             } else remote

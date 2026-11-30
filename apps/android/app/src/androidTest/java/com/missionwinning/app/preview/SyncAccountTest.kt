@@ -181,4 +181,58 @@ class SyncAccountTest {
             assertEquals(2, cloud.getInt("revision"))
         }
     }
+
+    @Test fun successfulUploadIsAcknowledgedEvenIfAccountSignsOutBeforeResponse() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":60,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    cloud = JSONObject(payload).getJSONObject("prefs")
+                    runBlocking { f.auth.signOut() }
+                    "{}"
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(90)
+            f.engine.syncDetailed()
+            assertEquals(90, cloud.getInt("defaultRestSeconds"))
+            assertEquals(null, f.store.load())
+
+            cloud.put("defaultRestSeconds", 120).put("revision", 3)
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals(1, f.paths("alice", "POST").count { it.endsWith("/sync/prefs") })
+        }
+    }
+
+    @Test fun revertingALocalEditDoesNotOverwriteAnotherDevicesChange() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":60,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    cloud = JSONObject(payload).getJSONObject("prefs")
+                    "{}"
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(90)
+            repo.setDefaultRestSeconds(60)
+            repo.setWeightUnit("kg")
+            cloud.put("defaultRestSeconds", 120).put("revision", 2)
+
+            f.engine.syncDetailed()
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals("kg", repo.weightUnit())
+            assertEquals(3, cloud.getInt("revision"))
+        }
+    }
 }
