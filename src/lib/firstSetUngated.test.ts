@@ -80,7 +80,7 @@ describe('firstSetUngated wiring', () => {
     assert.doesNotMatch(src, /<SignInPanel/);
     assert.doesNotMatch(src, /welcomeSkipSignIn|welcomeSignInTitle/);
     const begin = src.slice(src.indexOf('const handleBegin'), src.indexOf('const handleProfileNext'));
-    assert.match(begin, /finish\(\)/);
+    assert.match(begin, /runWelcomeBegin/);
     assert.doesNotMatch(begin, /setStep\('profile'\)/);
     const next = src.slice(
       src.indexOf('const handleProfileNext'),

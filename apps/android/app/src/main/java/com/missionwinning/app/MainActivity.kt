@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         // Manifest uses splash theme for cold start; switch to main before Compose draws.
         setTheme(R.style.Theme_MissionWinning)
         super.onCreate(savedInstanceState)
-        updateShellPreview(intent)
+        if (BuildConfig.DEBUG) updateShellPreview(intent) else enableEdgeToEdge()
         // Which API this build talks to is invisible in BuildConfig by design
         // (the URL is not a secret, but a debug build silently pointing at
         // production is a real trap: the coach reports "offline" for want of a
@@ -46,11 +46,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             MissionWinningTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = if (v2Shell) V2Colors.Paper else MwColors.Navy) {
-                    key(v2Shell) {
+                    if (BuildConfig.DEBUG) {
+                        key(v2Shell) {
+                            MwNavHost(
+                                pendingDeepLink = deepLink,
+                                onDeepLinkConsumed = { deepLink = null },
+                                v2Shell = v2Shell,
+                            )
+                        }
+                    } else {
                         MwNavHost(
                             pendingDeepLink = deepLink,
                             onDeepLinkConsumed = { deepLink = null },
-                            v2Shell = v2Shell,
                         )
                     }
                 }
@@ -61,7 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        updateShellPreview(intent)
+        if (BuildConfig.DEBUG) updateShellPreview(intent)
         deepLink = parseDeepLink(intent)
     }
 

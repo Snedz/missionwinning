@@ -44,6 +44,7 @@ export type ImportSessionCsvApply =
       next: CompletedWorkoutLog[];
       added: number;
       duplicates: number;
+      addedIds: string[];
     };
 
 const EMPTY_BLANK: ImportSessionCsvDecision = { kind: 'empty', reason: 'blank' };
@@ -182,10 +183,10 @@ export function decideApplySessionCsv(input: {
   parsed: ImportSessionCsvDecision;
 }): ImportSessionCsvApply {
   if (input.parsed.kind !== 'ready') return { kind: 'empty' };
-  const { merged, added, duplicates } = mergeImportedLogs(
+  const { merged, added, duplicates, addedIds } = mergeImportedLogs(
     [...input.history],
     input.parsed.workouts
   );
   if (added === 0) return { kind: 'already', duplicates };
-  return { kind: 'apply', next: merged, added, duplicates };
+  return { kind: 'apply', next: merged, added, duplicates, addedIds };
 }

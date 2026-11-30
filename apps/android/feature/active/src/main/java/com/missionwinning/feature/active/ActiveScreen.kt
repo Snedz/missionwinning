@@ -87,6 +87,7 @@ fun ActiveRoute(
     ) -> Unit,
     onCancel: () -> Unit,
     viewModel: ActiveViewModel = hiltViewModel(),
+    preventFinishedDraftReplay: Boolean = false,
     presentation: (@Composable (
         ActiveUiState,
         (ActiveEvent) -> Unit,
@@ -97,8 +98,8 @@ fun ActiveRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(sessionId, workoutName, targetSets) {
-        viewModel.start(sessionId, workoutName, targetSets)
+    LaunchedEffect(sessionId, workoutName, targetSets, preventFinishedDraftReplay) {
+        viewModel.start(sessionId, workoutName, targetSets, preventFinishedDraftReplay)
     }
 
     LaunchedEffect(state.finished) {

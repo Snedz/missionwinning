@@ -51,6 +51,8 @@ export type AnalyticsEvent =
   | 'coach_premium_active'
   | 'coach_session_adjusted'
   | 'coach_exercise_swapped'
+  | 'coach_plateau_swap_applied'
+  | 'coach_plateau_swap_undo'
   | 'readiness_checkin_completed'
   /**
    * `.245` — a trend was asked for. The property is the **outcome**
