@@ -75,7 +75,7 @@ class AuthRepository(
         return result
     }
 
-    suspend fun signOut() {
+    suspend fun signOut() = refreshMutex.withLock {
         tokenStore.clear()
         tokenRef.set(null)
         _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
@@ -85,31 +85,24 @@ class AuthRepository(
      * Ensure a non-expired access token when signed in.
      * On hard failure, signs out of tokens only (local logs kept).
      */
-    suspend fun ensureFreshAccessToken(): String? {
+    suspend fun ensureFreshAccessToken(): String? = refreshMutex.withLock {
         val current = tokenStore.load() ?: run {
             tokenRef.set(null)
-            return null
+            return@withLock null
         }
         if (!current.needsRefresh()) {
             tokenRef.set(current.accessToken)
-            return current.accessToken
+            return@withLock current.accessToken
         }
-        return refreshMutex.withLock {
-            val again = tokenStore.load() ?: return@withLock null
-            if (!again.needsRefresh()) {
-                tokenRef.set(again.accessToken)
-                return@withLock again.accessToken
-            }
-            val refreshed = authClient.refresh(again.refreshToken).getOrElse {
-                tokenStore.clear()
-                tokenRef.set(null)
-                _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
-                return@withLock null
-            }
-            tokenStore.save(refreshed)
-            applySession(refreshed)
-            refreshed.accessToken
+        val refreshed = authClient.refresh(current.refreshToken).getOrElse {
+            tokenStore.clear()
+            tokenRef.set(null)
+            _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
+            return@withLock null
         }
+        tokenStore.save(refreshed)
+        applySession(refreshed)
+        refreshed.accessToken
     }
 
     suspend fun refreshPremium(): PremiumStatusDto {

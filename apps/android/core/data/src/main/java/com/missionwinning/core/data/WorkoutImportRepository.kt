@@ -29,6 +29,7 @@ class WorkoutImportRepository(
         var setTotal = 0
         val now = java.time.Instant.now().toString()
         db.withTransaction {
+            val ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank)
             for (w in parsed.workouts) {
                 val id = UUID.randomUUID().toString()
                 val workout = WorkoutLogEntity(
@@ -44,6 +45,7 @@ class WorkoutImportRepository(
                     updatedAt = now,
                     deletedAt = null,
                     weightUnit = w.weightUnit,
+                    ownerId = ownerId,
                 )
                 dao.insertWorkout(workout)
                 w.sets.forEachIndexed { idx, s ->

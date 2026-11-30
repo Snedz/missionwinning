@@ -90,6 +90,8 @@ class MwRepository(
         workouts.recentWorkouts(limit)
     suspend fun workoutsSince(sinceIso: String): List<WorkoutLogEntity> =
         workouts.workoutsSince(sinceIso)
+
+    fun observeWorkoutHistory() = workouts.observeHistory()
     suspend fun workoutStreakDays(): Int = workouts.workoutStreakDays()
 
     // —— Routines ——
@@ -104,6 +106,7 @@ class MwRepository(
     // —— Sync ——
     suspend fun pendingSyncCount(): Int = sync.pendingSyncCount()
     suspend fun outboxStatus(): OutboxStatus = sync.outboxStatus()
+    suspend fun recoverWorkouts(ownerId: String): Int = sync.recoverWorkouts(ownerId)
     suspend fun flushOutboxAndCount(): Int = sync.flushOutboxAndCount()
     suspend fun flushOutbox(): SyncRunResult = sync.flushOutbox()
     suspend fun syncNow(): SyncRunResult = sync.syncNow()
@@ -138,7 +141,7 @@ class MwRepository(
             syncEngine: SyncEngine? = null,
         ): MwRepository {
             val prefs = PrefsRepository(db, api)
-            val sync = SyncCoordinator(db, api, syncEngine)
+            val sync = SyncCoordinator(db, syncEngine)
             return MwRepository(
                 prefs = prefs,
                 coach = CoachPlanRepository(db, api, prefs),

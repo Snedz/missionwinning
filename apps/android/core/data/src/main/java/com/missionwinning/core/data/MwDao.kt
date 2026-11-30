@@ -4,18 +4,22 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+internal const val WORKOUT_OWNER = "(SELECT NULLIF(value, '') FROM prefs WHERE `key` = 'auth_user_id')"
+internal const val VISIBLE_WORKOUTS = "(SELECT * FROM workout_logs WHERE ownerId IS NULL OR ownerId = $WORKOUT_OWNER)"
 
 internal const val LATEST_SET_FOR_SQL = """
     SELECT s.* FROM set_logs s
-    LEFT JOIN workout_logs w ON w.id = s.workoutId
-    WHERE w.deletedAt IS NULL AND s.exerciseId IN (:exerciseIds) AND s.setIndex = :setIndex
+    LEFT JOIN $VISIBLE_WORKOUTS w ON w.id = s.workoutId
+    WHERE (w.id IS NOT NULL OR s.workoutId = '') AND w.deletedAt IS NULL AND s.exerciseId IN (:exerciseIds) AND s.setIndex = :setIndex
     ORDER BY s.completedAt DESC
     LIMIT 1
 """
 
 internal const val LATEST_WORKING_LOAD_SQL = """
     SELECT s.* FROM set_logs s
-    INNER JOIN workout_logs w ON w.id = s.workoutId
+    INNER JOIN $VISIBLE_WORKOUTS w ON w.id = s.workoutId
     WHERE w.deletedAt IS NULL AND s.exerciseId IN (:exerciseIds) AND s.setKind = 'normal'
       AND s.reps >= :targetReps AND s.weight > 0 AND s.weightUnit IN ('kg', 'lb')
       AND (:workoutId IS NULL OR w.id = :workoutId)
@@ -31,18 +35,18 @@ interface MwDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCoachPlan(row: CoachPlanEntity)
 
-    @Query("SELECT * FROM workout_logs WHERE deletedAt IS NULL ORDER BY completedAt DESC")
+    @Query("SELECT * FROM $VISIBLE_WORKOUTS WHERE deletedAt IS NULL ORDER BY completedAt DESC")
     suspend fun allWorkouts(): List<WorkoutLogEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkout(row: WorkoutLogEntity)
 
-    @Query("SELECT COUNT(*) FROM workout_logs WHERE deletedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM $VISIBLE_WORKOUTS WHERE deletedAt IS NULL")
     suspend fun workoutCount(): Int
 
     @Query(
         """
-        SELECT * FROM workout_logs
+        SELECT * FROM $VISIBLE_WORKOUTS
         WHERE deletedAt IS NULL
         ORDER BY completedAt DESC
         LIMIT :limit
@@ -50,31 +54,37 @@ interface MwDao {
     )
     suspend fun recentWorkouts(limit: Int): List<WorkoutLogEntity>
 
-    @Query("SELECT * FROM workout_logs WHERE id = :id LIMIT 1")
+    @Query("SELECT * FROM $VISIBLE_WORKOUTS WHERE id = :id LIMIT 1")
     suspend fun workoutById(id: String): WorkoutLogEntity?
 
     @Query(
         """
-        SELECT * FROM workout_logs
+        SELECT * FROM $VISIBLE_WORKOUTS
         WHERE deletedAt IS NULL AND completedAt >= :sinceIso
         ORDER BY completedAt DESC
         """,
     )
     suspend fun workoutsSince(sinceIso: String): List<WorkoutLogEntity>
 
+    @Query("SELECT * FROM $VISIBLE_WORKOUTS WHERE deletedAt IS NULL ORDER BY completedAt DESC")
+    fun observeWorkoutHistory(): Flow<List<WorkoutLogEntity>>
+
+    @Query("SELECT * FROM workout_logs WHERE id = :id LIMIT 1")
+    suspend fun workoutForSync(id: String): WorkoutLogEntity?
+
     @Query(
         """
         SELECT * FROM workout_logs
-        WHERE syncStatus IN ('pending', 'failed')
+        WHERE ownerId = :ownerId AND syncStatus IN ('pending', 'failed')
         ORDER BY completedAt ASC
         LIMIT :limit
         """,
     )
-    suspend fun workoutsNeedingPush(limit: Int = 50): List<WorkoutLogEntity>
+    suspend fun workoutsNeedingPush(ownerId: String, limit: Int = 50): List<WorkoutLogEntity>
 
     @Query(
         """
-        SELECT COUNT(*) FROM workout_logs
+        SELECT COUNT(*) FROM $VISIBLE_WORKOUTS
         WHERE syncStatus IN ('pending', 'failed') AND deletedAt IS NULL
         """,
     )
@@ -82,7 +92,7 @@ interface MwDao {
 
     @Query(
         """
-        SELECT COUNT(*) FROM workout_logs
+        SELECT COUNT(*) FROM $VISIBLE_WORKOUTS
         WHERE syncStatus = 'pending' AND deletedAt IS NULL
         """,
     )
@@ -90,7 +100,7 @@ interface MwDao {
 
     @Query(
         """
-        SELECT COUNT(*) FROM workout_logs
+        SELECT COUNT(*) FROM $VISIBLE_WORKOUTS
         WHERE syncStatus = 'failed' AND deletedAt IS NULL
         """,
     )
@@ -100,11 +110,12 @@ interface MwDao {
         """
         UPDATE workout_logs
         SET syncStatus = :status, revision = :revision, updatedAt = :updatedAt
-        WHERE id = :id
+        WHERE id = :id AND ownerId = :ownerId
         """,
     )
     suspend fun updateWorkoutSync(
         id: String,
+        ownerId: String,
         status: String,
         revision: Int,
         updatedAt: String,
@@ -118,21 +129,24 @@ interface MwDao {
 
     @Query(
         """
-        SELECT * FROM set_logs
-        WHERE workoutId = :workoutId
+        SELECT s.* FROM set_logs s JOIN $VISIBLE_WORKOUTS w ON w.id = s.workoutId
+        WHERE s.workoutId = :workoutId
         ORDER BY exerciseName ASC, setIndex ASC
         """,
     )
     suspend fun setsForWorkout(workoutId: String): List<SetLogEntity>
+
+    @Query("SELECT * FROM set_logs WHERE workoutId = :workoutId")
+    suspend fun setsForSync(workoutId: String): List<SetLogEntity>
 
     @Query(LATEST_SET_FOR_SQL)
     suspend fun latestSetFor(exerciseIds: List<String>, setIndex: Int): SetLogEntity?
 
     @Query(
         """
-        SELECT * FROM set_logs
-        WHERE weight > 0
-        ORDER BY completedAt DESC
+        SELECT s.* FROM set_logs s LEFT JOIN $VISIBLE_WORKOUTS w ON w.id = s.workoutId
+        WHERE s.weight > 0 AND ((w.id IS NOT NULL AND w.deletedAt IS NULL) OR s.workoutId = '')
+        ORDER BY s.completedAt DESC
         LIMIT :limit
         """,
     )
@@ -141,7 +155,7 @@ interface MwDao {
     @Query(
         """
         SELECT s.* FROM set_logs s
-        INNER JOIN workout_logs w ON w.id = s.workoutId
+        INNER JOIN $VISIBLE_WORKOUTS w ON w.id = s.workoutId
         WHERE w.deletedAt IS NULL AND s.setKind = 'normal' AND s.reps > 0 AND s.weight >= 0
         ORDER BY w.completedAt DESC, w.id DESC, s.setIndex DESC, s.id DESC
         LIMIT 1000
@@ -153,7 +167,7 @@ interface MwDao {
         """
         SELECT s.*, w.completedAt AS workoutCompletedAt, w.durationSeconds AS workoutDurationSeconds
         FROM set_logs s
-        INNER JOIN workout_logs w ON w.id = s.workoutId
+        INNER JOIN $VISIBLE_WORKOUTS w ON w.id = s.workoutId
         WHERE w.deletedAt IS NULL AND s.setKind != 'warmup'
         """,
     )
@@ -167,6 +181,23 @@ interface MwDao {
 
     @Query("SELECT * FROM sync_outbox ORDER BY createdAt ASC LIMIT :limit")
     suspend fun pendingOutbox(limit: Int = 20): List<SyncOutboxEntity>
+
+    @Query("""
+        SELECT o.* FROM sync_outbox o JOIN workout_logs w ON TRIM(o.payloadJson) = w.id
+        WHERE o.kind IN ('workout_ref', 'workout') AND w.ownerId = :ownerId
+        ORDER BY o.createdAt ASC LIMIT :limit
+    """)
+    suspend fun workoutOutbox(ownerId: String, limit: Int = 100): List<SyncOutboxEntity>
+
+    @Query("SELECT COUNT(*) FROM workout_logs WHERE (ownerId IS NULL OR ownerId = '') AND syncStatus IN ('pending', 'failed')")
+    suspend fun recoverableWorkoutCount(): Int
+
+    @Query("""
+        UPDATE workout_logs SET ownerId = :ownerId, syncStatus = 'pending'
+        WHERE (ownerId IS NULL OR ownerId = '') AND syncStatus IN ('pending', 'failed')
+          AND :ownerId = $WORKOUT_OWNER
+    """)
+    suspend fun recoverWorkouts(ownerId: String): Int
 
     @Query("SELECT COUNT(*) FROM sync_outbox")
     suspend fun pendingOutboxCount(): Int
@@ -274,10 +305,10 @@ interface MwDao {
     @Query(
         """
         UPDATE workout_logs SET syncStatus = 'pending', updatedAt = :now
-        WHERE syncStatus = 'failed' AND deletedAt IS NULL
+        WHERE ownerId = :ownerId AND syncStatus = 'failed' AND deletedAt IS NULL
         """,
     )
-    suspend fun resetFailedWorkoutsToPending(now: String)
+    suspend fun resetFailedWorkoutsToPending(now: String, ownerId: String)
 
     @Query(
         """
@@ -295,8 +326,11 @@ interface MwDao {
     )
     suspend fun resetFailedCustomsToPending(now: String)
 
-    @Query("UPDATE sync_outbox SET attempts = 0")
-    suspend fun resetAllOutboxAttempts()
+    @Query("""
+        UPDATE sync_outbox SET attempts = 0 WHERE kind NOT IN ('workout_ref', 'workout')
+        OR EXISTS (SELECT 1 FROM workout_logs WHERE ownerId = :ownerId AND id = TRIM(sync_outbox.payloadJson))
+    """)
+    suspend fun resetOutboxAttempts(ownerId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSessionDraft(row: SessionDraftEntity)

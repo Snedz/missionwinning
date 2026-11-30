@@ -20,6 +20,7 @@ data class OutboxStatus(
     /** Recent conflict notes (newest first), for Account inbox. */
     val conflictInbox: List<String> = emptyList(),
     val workoutCount: Int = 0,
+    val recoverableWorkouts: Int = 0,
 ) {
     val needsAttention: Boolean get() = failedWorkouts > 0 || pendingWorkouts > 0 || outboxRows > 0
 
