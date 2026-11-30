@@ -144,6 +144,10 @@ type ActiveWorkoutStrings = {
   activeOverloadHold: string;
   activeOverloadFromLast: string;
   activeOverloadPrescribed: string;
+  /** Mid-session load swap — remaining Coach targets recalculated (`.1207`). */
+  activeMidLoadRecalcLighter: string;
+  activeMidLoadRecalcHeavier: string;
+  activeMidLoadRecalcReverted: string;
   /** One-tap fill console from progressive-overload / coach next (.288). */
   activeUseNextTarget: string;
   /** Expand collapsed set-kind chips on outdoor console (.482). */
@@ -513,6 +517,11 @@ const en: ActiveWorkoutStrings = {
   activeOverloadHold: 'Hold',
   activeOverloadFromLast: 'From last time',
   activeOverloadPrescribed: 'Coach plan',
+  activeMidLoadRecalcLighter:
+    '{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.',
+  activeMidLoadRecalcHeavier:
+    '{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.',
+  activeMidLoadRecalcReverted: 'Back to Coach load — rep targets restored.',
   activeUseNextTarget: 'Use next target',
   activeSetKindMore: 'Kind',
   activeSetOf: 'Set {{current}} of {{total}}',

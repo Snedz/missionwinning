@@ -1,6 +1,4 @@
-# LOG rotate — `.1193` for `.1208`
-
-Rotated by `.1208` to keep the live LOG at ≤15 entries.
+# LOG rotation for `.1208`
 
 ## 2026-10-22 — Initial JS under the bundle budget (`.1193`)
 
