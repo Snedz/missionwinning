@@ -12,6 +12,7 @@ import com.missionwinning.core.network.AuthSession
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.SupabaseAuthClient
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -129,4 +130,31 @@ class SyncAccountTest {
         }
     }
 
+    @Test fun concurrentChangesOnDifferentFieldsBothSurvive() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":90,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    val incoming = JSONObject(payload).getJSONObject("prefs")
+                    if (incoming.getInt("revision") > cloud.getInt("revision")) {
+                        cloud = incoming
+                        "{}"
+                    } else """{"skipped":true}"""
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val repo = MwRepository.create(f.db)
+            repo.setWeightUnit("kg")
+            cloud.put("defaultRestSeconds", 120).put("revision", 2)
+
+            f.engine.syncDetailed()
+            assertEquals("kg", repo.weightUnit())
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals("kg", cloud.optString("weightUnit", "kg"))
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(3, cloud.getInt("revision"))
+        }
+    }
 }
