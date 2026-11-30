@@ -137,6 +137,19 @@ export interface ActiveExerciseLog {
   loadPct?: number;
   /** These sets were prescribed by the Coach plan; the logger must not override them. */
   prescribed?: boolean;
+  /**
+   * Coach targets frozen at session start — mid-session load swaps restore or scale
+   * from this snapshot (`.1207`).
+   */
+  prescriptionSnapshot?: { reps: number; weight: number }[];
+  /** Inline cue after a load swap on this lift — session-local, not synced. */
+  midLoadRecalcCue?: {
+    anchorWeight: number;
+    anchorReps: number;
+    newWeight: number;
+    adjustedReps: number;
+    reverted: boolean;
+  } | null;
   /** Taken / skipped once — this open session only (`.959`). Not a plan rewrite. */
   skippedThisSession?: boolean;
 }
