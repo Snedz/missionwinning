@@ -1,4 +1,4 @@
-# LOG rotation for `.1230`
+# LOG rotation for `.1229`
 
 ## 2026-11-23 — react and react-dom 19.3.1 paired (`.1202`)
 
