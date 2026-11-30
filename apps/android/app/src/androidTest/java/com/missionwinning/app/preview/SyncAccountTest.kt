@@ -110,4 +110,23 @@ class SyncAccountTest {
             assertEquals(1, f.paths("alice", "POST").count { it.endsWith("/sync/prefs") })
         }
     }
+
+    @Test fun guestRevisionDoesNotOutrankAnExistingAccount() = runBlocking {
+        SyncFixture().use { f ->
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(120)
+            repo.setWeightUnit("lb")
+            repo.setWeightUnit("kg")
+            assertEquals("3", f.db.dao().getPref(SyncEngine.KEY_PREFS_REVISION))
+            f.response = { _, method, path, _ ->
+                if (method == "GET" && path.endsWith("/sync/prefs")) """{"prefs":{"weightUnit":"lb","defaultRestSeconds":90,"equipment":"dumbbells","revision":1}}""" else "{}"
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals(emptyList<String>(), f.paths("alice", "POST").filter { it.endsWith("/sync/prefs") })
+            assertEquals("lb", repo.weightUnit())
+            assertEquals(90, repo.defaultRestSeconds())
+        }
+    }
+
 }

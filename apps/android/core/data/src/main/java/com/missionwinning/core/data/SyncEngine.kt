@@ -1,6 +1,7 @@
 package com.missionwinning.core.data
 
 import androidx.room.withTransaction
+import com.missionwinning.core.network.AuthSession
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.SyncCustomExerciseDto
 import com.missionwinning.core.network.SyncPrefsDto
@@ -79,7 +80,8 @@ class SyncEngine(
                 pullRoutines()
                 pushCustoms()
                 pullCustoms()
-                syncPrefs()
+                val session = TokenStore(db).load()
+                if (session != null && session.userId.isNotBlank() && session.accessToken == token) syncPrefs(session)
             }.exceptionOrNull()?.message
         }
 
@@ -277,21 +279,23 @@ class SyncEngine(
         lastCustomsMerged++
     }
 
-    private suspend fun syncPrefs() {
+    private suspend fun syncPrefs(session: AuthSession) {
         val client = api ?: return
-        val remote = client.pullPrefs().getOrThrow().prefs
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
-        if (remote != null && remote.revision >= (localRev ?: 0)) {
-            applyRemotePrefs(remote)
-            return
-        }
-        val prefs = db.withTransaction {
+        val remote = client.pullPrefs(session.accessToken).getOrThrow().prefs
+        val (prefs, localRevision) = db.withTransaction {
+            if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction null
+            val hasBaseline = dao.getPref(KEY_PREFS_ACCOUNT) == session.userId
+            val revision = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
+            if (remote != null && (!hasBaseline || remote.revision >= (revision ?: 0))) {
+                applyRemotePrefs(remote)
+                dao.setPref(PrefEntity(KEY_PREFS_ACCOUNT, session.userId))
+                return@withTransaction null
+            }
             val unit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT)
             val rest = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull()
             val equipment = dao.getPref(MwRepository.KEY_EQUIPMENT)
             val kg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull()
             val lb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull()
-            val revision = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
             if (revision == null && unit == null && rest == null && equipment == null && kg == null && lb == null) {
                 return@withTransaction null
             }
@@ -301,21 +305,21 @@ class SyncEngine(
                 equipment = equipment ?: "bodyweight",
                 barWeightKg = kg ?: 20.0,
                 barWeightLb = lb ?: 45.0,
-                revision = revision ?: 1,
+                revision = if (hasBaseline) revision ?: 1 else 1,
                 updatedAt = java.time.Instant.now().toString(),
-            )
+            ) to revision
         } ?: return
-        client.pushPrefs(prefs).getOrThrow()
+        if (!client.pushPrefs(prefs, session.accessToken).getOrThrow()) return
         db.withTransaction {
-            if (dao.getPref(KEY_PREFS_REVISION) == null) {
+            if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction
+            dao.setPref(PrefEntity(KEY_PREFS_ACCOUNT, session.userId))
+            if (dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() == localRevision) {
                 dao.setPref(PrefEntity(KEY_PREFS_REVISION, prefs.revision.toString()))
             }
         }
     }
 
-    private suspend fun applyRemotePrefs(remote: SyncPrefsDto) = db.withTransaction {
-        val revisionNow = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 0
-        if (remote.revision < revisionNow) return@withTransaction
+    private suspend fun applyRemotePrefs(remote: SyncPrefsDto) {
         dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, remote.weightUnit))
         dao.setPref(PrefEntity(MwRepository.KEY_DEFAULT_REST, remote.defaultRestSeconds.toString()))
         dao.setPref(PrefEntity(MwRepository.KEY_EQUIPMENT, remote.equipment))
@@ -740,6 +744,7 @@ class SyncEngine(
         const val KEY_ROUTINE_SYNC_CURSOR = "routine_sync_pull_cursor"
         const val KEY_CUSTOM_SYNC_CURSOR = "custom_sync_pull_cursor"
         const val KEY_PREFS_REVISION = "cloud_prefs_revision"
+        internal const val KEY_PREFS_ACCOUNT = "cloud_prefs_account"
         const val KEY_LAST_SYNC_SUMMARY = "sync_last_summary"
         const val KEY_LAST_CONFLICT_NOTE = "sync_last_conflict"
         const val KEY_CONFLICT_INBOX = "sync_conflict_inbox"
