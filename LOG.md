@@ -1,8 +1,8 @@
 # Mission Winning — Development Log
 
-## 2026-11-30 — Web appearance preview (`.1230`)
+## 2026-11-30 — Web appearance preview (`.1234`)
 
-`WEB_THEME_PREVIEW=true` adds System, Light, and Dark in Account. The browser keeps the preference through sign-out and applies it before hydration. The preview uses web paper/ink tokens and checks white text on dark red fills; default surfaces, Android, and PRIVATE_MODE stay unchanged. Rotates `.1203` LOG and `.1200` Now to [docs/archive/](docs/archive/INDEX.md). Label `2026.07-unified.1230`.
+`WEB_THEME_PREVIEW=true` adds System, Light, and Dark in Account. The browser keeps the preference through sign-out and applies it before hydration. The preview uses web paper/ink tokens and checks white text on dark red fills; default surfaces, Android, and PRIVATE_MODE stay unchanged. Rotates `.1203` LOG and `.1200` Now to [docs/archive/](docs/archive/INDEX.md). Label `2026.07-unified.1234`.
 
 ## 2026-11-30 — Opt-in desktop notebook layout (`.1229`)
 
