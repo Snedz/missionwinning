@@ -84,6 +84,7 @@ export function ActiveSessionDock({
           setNumber={consoleSet.setIdx + 1}
           totalSets={consoleSet.totalSets}
           overloadCue={consoleSet.overloadCue}
+          loadSwapCueLine={consoleSet.loadSwapCueLine}
           reps={consoleSet.input.reps}
           weight={consoleSet.input.weight}
           weightLabel={unitLabel}

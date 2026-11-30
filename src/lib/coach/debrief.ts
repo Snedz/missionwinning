@@ -57,6 +57,8 @@ export interface Debrief {
   zone: LoadZone;
   /** Reply chips for the closing question — these feed the next plan adaptation. */
   replies: string[];
+  /** Plateaued lift from this session — powers the offline 1-tap swap CTA. */
+  plateauOffer?: { exerciseId: string; exposures: number };
 }
 
 export interface DebriefInput {
@@ -210,5 +212,8 @@ export function buildDebrief(input: DebriefInput): Debrief {
     zone: bands.zone,
     /** Stable reply ids — labels live in i18n (`debriefReply*`). */
     replies: ['harder', 'exact', 'easy'],
+    plateauOffer: worst
+      ? { exerciseId: worst.exerciseId, exposures: worst.exposures }
+      : undefined,
   };
 }

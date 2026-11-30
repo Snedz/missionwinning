@@ -40,6 +40,7 @@ const STRONG_MALFORMED = fixture('strong-malformed-row.csv');
 const HEVY_EMPTY = fixture('hevy-empty.csv');
 const HEVY_ONE = fixture('hevy-one-workout.csv');
 const HEVY_MALFORMED = fixture('hevy-malformed-row.csv');
+const STRONG_EXTENDED = fixture('strong-extended-header.csv');
 const HEVY_MEASUREMENTS_EMPTY = fixture('hevy-measurements-empty.csv');
 const HEVY_MEASUREMENTS_ONE = fixture('hevy-measurements-one.csv');
 const HEVY_MEASUREMENTS_MALFORMED = fixture('hevy-measurements-malformed.csv');
@@ -495,6 +496,17 @@ describe('importCsv', () => {
       if (previous === undefined) delete process.env.TZ;
       else process.env.TZ = previous;
     }
+  });
+
+  it('Strong extended header (no Weight Unit, workout notes, seconds) parses', () => {
+    const r = parseWorkoutCsv(STRONG_EXTENDED, 'metric', testId);
+    assert.equal(r.format, 'set-table-b');
+    assert.equal(r.workouts.length, 1);
+    assert.equal(r.workouts[0].sessionNote, 'feeling good');
+    const plank = r.workouts[0].exercises.find((e) => e.exerciseId === 'plank');
+    assert.ok(plank);
+    assert.equal(plank.sets[0].durationSeconds, 45);
+    assert.equal(plank.sets[0].reps, 0);
   });
 
   it('csvEscape quotes commas, quotes, and newlines', () => {
