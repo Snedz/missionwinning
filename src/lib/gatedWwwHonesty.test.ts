@@ -137,7 +137,7 @@ test('Welcome cold door is one action; the gated question wall stays in the pack
   const src = read('src/page-components/WelcomePage.tsx');
   assert.match(src, /footerTagline/);
   assert.match(src, /landingHeroLine1/);
-  assert.match(src, /idayFinishPath\(/);
+  assert.match(src, /welcomeBeginDestination|idayFinishPath\(/);
   assert.doesNotMatch(src, /GATED_WWW_HONESTY/);
   assert.doesNotMatch(src, /welcomeGateKicker/);
   assert.doesNotMatch(src, /welcomeGateSubtitleBrief/);

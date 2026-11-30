@@ -62,8 +62,8 @@ class MwRepository(
     suspend fun ensureCoachPlan(preferNetwork: Boolean = true): CoachPlanResponseDto =
         coach.ensureCoachPlan(preferNetwork)
     suspend fun seedAdaptDemo(): CoachPlanResponseDto = coach.seedAdaptDemo()
-    suspend fun markSessionDone(sessionId: String): CoachPlanResponseDto =
-        coach.markSessionDone(sessionId)
+    suspend fun markSessionDone(sessionId: String, workoutId: String, planWeekStart: String?) =
+        coach.markSessionDone(sessionId, workoutId, planWeekStart)
     suspend fun forceReseedPlan(): CoachPlanResponseDto = coach.forceReseedPlan()
     suspend fun askTrainer(body: TrainerAskRequestDto): Result<TrainerAskResponseDto> =
         coach.askTrainer(body)
@@ -71,6 +71,8 @@ class MwRepository(
     // —— Workouts ——
     suspend fun previousSet(exerciseId: String, setIndex: Int): SetLogEntity? =
         workouts.previousSet(exerciseId, setIndex)
+    suspend fun latestWorkingLoad(exerciseId: String, targetReps: Int): SetLogEntity? =
+        workouts.latestWorkingLoad(exerciseId, targetReps)
     suspend fun finishWorkout(
         workoutName: String,
         durationSeconds: Int,

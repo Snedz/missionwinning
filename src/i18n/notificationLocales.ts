@@ -117,6 +117,11 @@ const NOTIFICATION_EN: Record<string, string> = {
   csvImportDropActive: 'Drop to import',
   csvImportNeedCsv: 'Use a workout CSV export from your previous logger.',
   csvImportPreviewTitle: 'Ready to import',
+  csvImportPreviewSource: 'Detected: {{source}}',
+  csvImportPreviewDateRange: '{{from}} → {{to}}',
+  csvImportPreviewExercises: '{{matched}} matched · {{custom}} custom names',
+  csvImportUndo: 'Undo last import',
+  csvImportUndoDone: 'Last import removed. Your earlier history is back. Reloading…',
   csvImportPreviewSummary: '{{workouts}} workouts · {{sets}} sets',
   csvImportPreviewMeasurements: '{{count}} measurements',
   csvImportDoneMeasurements:

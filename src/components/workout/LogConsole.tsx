@@ -52,6 +52,8 @@ type Props = {
   targetLine?: string | null;
   /** Last · next · why — gym-speed progressive overload (industry table stakes). */
   overloadCue?: LogConsoleOverloadCue | null;
+  /** Coach load swap — remaining targets recalculated (`.1207`). */
+  loadSwapCueLine?: string | null;
   reps: number;
   weight: number;
   weightLabel: string;
@@ -155,6 +157,7 @@ export function LogConsole({
   totalSets,
   targetLine,
   overloadCue,
+  loadSwapCueLine = null,
   reps,
   weight,
   weightLabel,
@@ -229,6 +232,15 @@ export function LogConsole({
         </div>
       ) : legacyLine ? (
         <p className="mt-1 truncate text-xs tabular-nums text-neutral-400">{legacyLine}</p>
+      ) : null}
+
+      {loadSwapCueLine ? (
+        <p
+          className="mt-1 text-xs leading-snug text-neutral-500"
+          data-testid="log-console-load-swap-cue"
+        >
+          {loadSwapCueLine}
+        </p>
       ) : null}
 
       {onAcceptGhost ? (

@@ -87,6 +87,7 @@ import {
   setInputKey,
   toggleOpenIdx,
 } from '@/lib/workout/activeWorkoutHelpers';
+import { formatMidLoadRecalcCue } from '@/lib/workout/midSessionLoadRecalcCue';
 import { isPlusLoadExercise } from '@/lib/workout/bodyweightLoad';
 import { resolveSetRowType } from '@/lib/workout/setRowType';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -139,6 +140,7 @@ export function ActiveWorkoutPage() {
   const completeActiveWorkout = useWorkoutStore((s) => s.completeActiveWorkout);
   const addExerciseToActive = useWorkoutStore((s) => s.addExerciseToActive);
   const logSetAndAdvance = useWorkoutStore((s) => s.logSetAndAdvance);
+  const applyMidSessionLoadRecalc = useWorkoutStore((s) => s.applyMidSessionLoadRecalc);
   const rateSet = useWorkoutStore((s) => s.rateSet);
   const rateSetRir = useWorkoutStore((s) => s.rateSetRir);
   const rateSetRpe10 = useWorkoutStore((s) => s.rateSetRpe10);
@@ -273,6 +275,24 @@ export function ActiveWorkoutPage() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [hardWarningOpen, setHardWarningOpen] = useState(false);
   const hardWarningAckKey = useRef<string | null>(null);
+  const loadRecalcTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadRecalcPendingRef = useRef<{ exIdx: number; setIdx: number; weight: number } | null>(
+    null
+  );
+
+  const clearPendingMidSessionLoadRecalc = () => {
+    if (loadRecalcTimerRef.current) {
+      clearTimeout(loadRecalcTimerRef.current);
+      loadRecalcTimerRef.current = null;
+    }
+    loadRecalcPendingRef.current = null;
+  };
+
+  useEffect(() => {
+    return () => {
+      clearPendingMidSessionLoadRecalc();
+    };
+  }, []);
   const [readinessBefore, setReadinessBefore] = useState<number | null>(null);
   const [readinessAfter, setReadinessAfter] = useState<number | null>(null);
   const [offerVolumeTrim, setOfferVolumeTrim] = useState(false);
@@ -430,7 +450,8 @@ export function ActiveWorkoutPage() {
      * prescribed exercise. So editing reps on a coached 3×5 @ 100kg silently
      * rewrote the weight to 0.
      */
-    const set = activeWorkout?.exercises[exIdx]?.sets[setIdx];
+    const exLog = activeWorkout?.exercises[exIdx];
+    const set = exLog?.sets[setIdx];
     const resolved = getSetInput(exIdx, setIdx, set?.reps ?? 10, set?.weight ?? 0);
     setSetInputs((prev) => ({
       ...prev,
@@ -438,6 +459,44 @@ export function ActiveWorkoutPage() {
       // synchronous calls per set and the second must see the first.
       [key]: nextSetInput({ prevManual: prev[key], resolved, field, value }),
     }));
+
+    if (
+      field === 'weight' &&
+      exLog?.prescribed &&
+      set &&
+      !set.completed &&
+      set.kind !== 'warmup'
+    ) {
+      loadRecalcPendingRef.current = { exIdx, setIdx, weight: value };
+      if (loadRecalcTimerRef.current) clearTimeout(loadRecalcTimerRef.current);
+      loadRecalcTimerRef.current = setTimeout(() => {
+        loadRecalcTimerRef.current = null;
+        const pending = loadRecalcPendingRef.current;
+        if (!pending) return;
+        const { exIdx: pEx, setIdx: pSet, weight: pWeight } = pending;
+        const inputKey = setInputKey(pEx, pSet);
+        applyMidSessionLoadRecalc(pEx, pSet, pWeight, units, goalId);
+        const adjusted = useWorkoutStore.getState().activeWorkout?.exercises[pEx]?.sets;
+        if (adjusted) {
+          setSetInputs((prev) => {
+            const out = { ...prev };
+            adjusted.forEach((row, i) => {
+              if (row.completed || i === pSet || row.kind === 'warmup') return;
+              delete out[setInputKey(pEx, i)];
+            });
+            const row = adjusted[pSet];
+            const manual = out[inputKey];
+            if (row && !row.completed) {
+              out[inputKey] = {
+                reps: row.reps,
+                weight: manual?.weight ?? pWeight,
+              };
+            }
+            return out;
+          });
+        }
+      }, 400);
+    }
   };
 
   /**
@@ -462,6 +521,7 @@ export function ActiveWorkoutPage() {
     resolveBarLoaded: (id) => isBarLoadedEquipment(getExerciseById(id)?.equipment),
     resolveInput: getSetInput,
     translateReason: (key, defaultValue) => t(key, { defaultValue }),
+    formatMidLoadCue: (cue) => formatMidLoadRecalcCue(cue, unitLabel, t),
   });
   const dockMode = resolveActiveDockMode({
     restTimerActive,
@@ -918,6 +978,7 @@ export function ActiveWorkoutPage() {
             setSetInputs({});
           }}
           onReorder={(fromIndex, toIndex) => {
+            clearPendingMidSessionLoadRecalc();
             reorderExerciseInActive(fromIndex, toIndex);
             setSwapOpenIdx(null);
             setNoteOpenIdx(null);
@@ -969,6 +1030,7 @@ export function ActiveWorkoutPage() {
               liveDial: dial,
             });
             if (!load) return;
+            clearPendingMidSessionLoadRecalc();
             insertWarmupRampOnExercise(
               exIdx,
               planWarmupRamp({ workWeight: load.weight, units })
