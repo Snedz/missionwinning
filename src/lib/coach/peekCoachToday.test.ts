@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { peekCoachToday } from './peekCoachToday.ts';
+import { peekCoachToday, pickCoachToday } from './peekCoachToday.ts';
 import { clearPlan, loadArchivedPlan, loadPlan, resolveCoachWeek, savePlan } from './storage.ts';
 import { currentWeekStart, todayDayOffset } from './splitPlanner.ts';
 import type { CoachPlan } from './types.ts';
@@ -71,6 +71,13 @@ function planWithToday(status: 'planned' | 'done'): CoachPlan {
 }
 
 describe('cached Coach week', () => {
+  it('selects account Monday rather than the preceding device Sunday when traveling', () => {
+    const plan = planWithToday('planned');
+    plan.weekStart = '2026-07-06';
+    plan.sessions[0]!.dayOffset = 0;
+    assert.equal(pickCoachToday(plan, '2026-06-29', '2026-07-05'), null);
+    assert.equal(pickCoachToday(plan, '2026-07-06', '2026-07-06')?.name, 'Peek Upper');
+  });
   it('waits for account authority offline and keeps the cached week', () => {
     const restore = installStorage();
     try {
