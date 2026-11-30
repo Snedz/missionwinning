@@ -56,6 +56,7 @@ import { isMidRoundPeerOpen, isNextInThisGroup, supersetLabel } from '@/lib/work
 import { resolveSetRowType } from '@/lib/workout/setRowType';
 import { readPinnedNote, writePinnedNote } from '@/lib/workout/exercisePin';
 import { knownMaxFromHistory, weightFromKnownMaxPct } from '@/lib/workout/setRowPercent';
+import { formatMidLoadRecalcCue } from '@/lib/workout/midSessionLoadRecalcCue';
 import type { WorkClockKind } from '@/lib/workout/workClock';
 import { cn } from '@/lib/utils';
 import type { UnitsPref } from '@/lib/units';
@@ -428,6 +429,14 @@ export function ActiveExerciseCard({
             exerciseName={exercise.name}
             onHide={() => setCuesHidden(true)}
           />
+        ) : null}
+        {exLog.prescribed && exLog.midLoadRecalcCue ? (
+          <p
+            className="text-xs leading-snug text-[var(--house-muted)]"
+            data-testid="log-console-load-swap-cue"
+          >
+            {formatMidLoadRecalcCue(exLog.midLoadRecalcCue, unitLabel, t)}
+          </p>
         ) : null}
         <div ref={holdsActiveExercise(nextSet, exIdx) ? nextSetRef : undefined}>
           <SetLogTable

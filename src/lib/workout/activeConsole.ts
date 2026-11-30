@@ -14,6 +14,7 @@ import {
 } from '@/lib/workout/progressiveOverloadCue';
 import { isUnilateralExercise, parseSetSide } from '@/lib/workout/unilateral';
 import { getLastPerformanceForSet, getLastSessionSets } from '@/lib/workout/activeDial';
+import type { MidLoadRecalcCue } from '@/lib/workout/midSessionLoadRecalc';
 
 /**
  * Swap picker ranking — shared muscle groups first, then locale name order.
@@ -56,6 +57,8 @@ export type ConsoleSetView = {
     reasonLine: string | null;
     nextTarget: { reps: number; weight: number } | null;
   };
+  /** Coach mid-session load swap — short transparent cue (`.1207`). */
+  loadSwapCueLine: string | null;
 };
 
 /**
@@ -67,6 +70,7 @@ export function buildConsoleSet(params: {
   exercises: {
     exerciseId: string;
     prescribed?: boolean;
+    midLoadRecalcCue?: MidLoadRecalcCue | null;
     sets: {
       reps: number;
       weight: number;
@@ -91,6 +95,7 @@ export function buildConsoleSet(params: {
     defaultWeight: number
   ) => { reps: number; weight: number };
   translateReason: (key: string, defaultValue: string) => string;
+  formatMidLoadCue?: (cue: MidLoadRecalcCue) => string;
 }): ConsoleSetView | null {
   const { exercises, nextSet } = params;
   if (!nextSet) return null;
@@ -170,6 +175,10 @@ export function buildConsoleSet(params: {
         ? { reps: cue.next.reps, weight: cue.next.weight }
         : null,
     },
+    loadSwapCueLine:
+      exLog.midLoadRecalcCue && params.formatMidLoadCue
+        ? params.formatMidLoadCue(exLog.midLoadRecalcCue)
+        : null,
   };
 }
 /**
