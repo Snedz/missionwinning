@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -67,6 +71,24 @@ fun AuthScreen(
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var confirmRecovery by remember(state.session.userId) { mutableStateOf(false) }
+    if (confirmRecovery) {
+        val ownerId = state.session.userId
+        AlertDialog(
+            onDismissRequest = { confirmRecovery = false },
+            title = { Text("Link local workouts?") },
+            text = { Text("Only continue if all unlinked workouts on this device are yours. Linking them lets Retry upload them to ${state.session.email}.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRecovery = false
+                    if (ownerId != null) viewModel.recoverWorkouts(ownerId)
+                }) { Text("Link workouts") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRecovery = false }) { Text("Cancel") }
+            },
+        )
+    }
     val context = LocalContext.current
     val online = remember { NetworkStatus.isOnline(context) }
     val versionLabel = "v$versionName ($versionCode)" +
@@ -297,6 +319,13 @@ fun AuthScreen(
                     contentDescription = stringResource(DsR.string.mw_sync_retry),
                     onClick = viewModel::retrySync,
                 )
+                if (state.session.signedIn && state.outbox.recoverableWorkouts > 0) {
+                    MwGhostButton(
+                        text = "Recover local workouts",
+                        contentDescription = "Recover local workouts",
+                        onClick = { confirmRecovery = true },
+                    )
+                }
             }
 
             Row(

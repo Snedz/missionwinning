@@ -1,5 +1,5 @@
 /**
- * local.properties is a laptop file. Release BuildConfig must not read it.
+ * Public Supabase settings are shared; laptop-only overrides stay debug-only.
  */
 
 import { test } from 'node:test';
@@ -33,7 +33,7 @@ function blockAfter(marker: string): string {
   throw new Error(`unbalanced block after ${marker}`);
 }
 
-test('only the debug build type reads local.properties into BuildConfig', () => {
+test('only debug may override the API host, private gate cookie or Sentry DSN', () => {
   const defaults = blockAfter('defaultConfig {');
   const release = blockAfter('release {');
   const debug = blockAfter('debug {');
@@ -42,15 +42,28 @@ test('only the debug build type reads local.properties into BuildConfig', () => 
   assert.doesNotMatch(defaults, /getProperty\(/);
   assert.match(defaults, /https:\/\/www\.missionwinning\.com/);
   assert.match(defaults, /PRIVATE_ACCESS_COOKIE", "\\"/);
+  assert.match(defaults, /SENTRY_DSN", "\\"/);
 
   assert.doesNotMatch(release, /local\.properties/);
   assert.doesNotMatch(release, /localProps/);
   assert.doesNotMatch(release, /mw\.apiBaseUrl/);
   assert.doesNotMatch(release, /mw\.privateAccessCookie/);
+  assert.doesNotMatch(release, /mw\.sentryDsn/);
 
-  assert.match(debug, /local\.properties/);
+  assert.match(gradle, /file\("local\.properties"\)/);
   assert.match(debug, /mw\.apiBaseUrl/);
   assert.match(debug, /mw\.privateAccessCookie/);
-  assert.match(debug, /mw\.supabaseAnonKey/);
+  assert.match(debug, /mw\.sentryDsn/);
   assert.match(debug, /SENTRY_DSN/);
+});
+
+test('debug and release inherit public Supabase configuration in source-priority order', () => {
+  const defaults = blockAfter('defaultConfig {');
+  assert.match(gradle, /localProps\.getProperty\(property\)[\s\S]*?\?: providers\.gradleProperty\(property\)[\s\S]*?\?: providers\.environmentVariable\(environment\)/);
+  assert.match(gradle, /supabaseSetting\("mw\.supabaseUrl", "MW_SUPABASE_URL"\)/);
+  assert.match(gradle, /supabaseSetting\("mw\.supabaseAnonKey", "MW_SUPABASE_ANON_KEY"\)/);
+  assert.match(defaults, /"SUPABASE_URL", javaString\(supabaseUrl\)/);
+  assert.match(defaults, /"SUPABASE_ANON_KEY", javaString\(supabaseAnonKey\)/);
+  assert.match(gradle, /supabaseUrl\.isEmpty\(\) \|\| supabaseAnonKey\.isEmpty\(\)/);
+  assert.match(gradle, /Android release will be guest-only/);
 });

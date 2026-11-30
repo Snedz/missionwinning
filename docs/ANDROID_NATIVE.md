@@ -46,6 +46,20 @@ cd apps/android
 
 ---
 
+## Supabase sign-in in a Play build
+
+Supply the Supabase project URL and its **public client key** (anon or publishable) before building the AAB. Never use a service-role or secret key: these values are embedded in the app. Use the project that backs the production mobile API, and check that Supabase email OTP sends the six-digit code the app expects.
+
+Debug and release resolve each value from the first nonblank source:
+
+1. `mw.supabaseUrl` and `mw.supabaseAnonKey` in the gitignored `apps/android/local.properties`.
+2. The same Gradle properties, for example in `~/.gradle/gradle.properties` or via `-P`.
+3. The `MW_SUPABASE_URL` and `MW_SUPABASE_ANON_KEY` environment variables.
+
+From `apps/android`, build the Play upload with `./gradlew :app:bundleRelease -Pmw.requireUploadKeystore=true`. Check that the resolved URL and key are from the same project; local settings take precedence over shell variables. If either setting is missing, release builds warn and the app still supports guest logging. The CI Extended release packaging smoke reads the two GitHub Actions repository variables of the same names; its debug-signed AAB is not uploadable to Play.
+
+---
+
 ## Docs agents must read first
 
 1. [AGENTS.md](../AGENTS.md) + [INDEX.md](../INDEX.md)  

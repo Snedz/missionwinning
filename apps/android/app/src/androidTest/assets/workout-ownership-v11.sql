@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS `coach_plan` (`id` INTEGER NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`id`));
+CREATE TABLE IF NOT EXISTS `workout_logs` (`id` TEXT NOT NULL, `workoutName` TEXT NOT NULL, `completedAt` TEXT NOT NULL, `durationSeconds` INTEGER NOT NULL, `setCount` INTEGER NOT NULL, `totalVolume` REAL NOT NULL, `sessionId` TEXT, `syncStatus` TEXT NOT NULL, `revision` INTEGER NOT NULL, `updatedAt` TEXT NOT NULL, `deletedAt` TEXT, `weightUnit` TEXT NOT NULL, PRIMARY KEY(`id`));
+CREATE INDEX IF NOT EXISTS `index_workout_logs_syncStatus` ON `workout_logs` (`syncStatus`);
+CREATE INDEX IF NOT EXISTS `index_workout_logs_updatedAt` ON `workout_logs` (`updatedAt`);
+CREATE TABLE IF NOT EXISTS `prefs` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`));
+CREATE TABLE IF NOT EXISTS `set_logs` (`id` TEXT NOT NULL, `exerciseId` TEXT NOT NULL, `exerciseName` TEXT NOT NULL, `setIndex` INTEGER NOT NULL, `reps` INTEGER NOT NULL, `weight` REAL NOT NULL, `completedAt` TEXT NOT NULL, `sessionId` TEXT, `weightUnit` TEXT NOT NULL, `workoutId` TEXT NOT NULL, `rpe` INTEGER, `setKind` TEXT NOT NULL, `note` TEXT NOT NULL, `supersetGroup` TEXT NOT NULL, PRIMARY KEY(`id`));
+CREATE INDEX IF NOT EXISTS `index_set_logs_workoutId` ON `set_logs` (`workoutId`);
+CREATE TABLE IF NOT EXISTS `sync_outbox` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `attempts` INTEGER NOT NULL, PRIMARY KEY(`id`));
+CREATE INDEX IF NOT EXISTS `index_sync_outbox_createdAt` ON `sync_outbox` (`createdAt`);
+CREATE TABLE IF NOT EXISTS `routines` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `sourceWorkoutId` TEXT, `exercisesJson` TEXT NOT NULL, `syncStatus` TEXT NOT NULL, `revision` INTEGER NOT NULL, `updatedAt` TEXT NOT NULL, `deletedAt` TEXT, PRIMARY KEY(`id`));
+CREATE INDEX IF NOT EXISTS `index_routines_syncStatus` ON `routines` (`syncStatus`);
+CREATE TABLE IF NOT EXISTS `custom_exercises` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `equipment` TEXT NOT NULL, `muscleGroups` TEXT NOT NULL, `syncStatus` TEXT NOT NULL, `revision` INTEGER NOT NULL, `updatedAt` TEXT NOT NULL, `deletedAt` TEXT, PRIMARY KEY(`id`));
+CREATE INDEX IF NOT EXISTS `index_custom_exercises_syncStatus` ON `custom_exercises` (`syncStatus`);
+CREATE TABLE IF NOT EXISTS `session_drafts` (`id` INTEGER NOT NULL, `sessionId` TEXT NOT NULL, `workoutName` TEXT NOT NULL, `startedAtMs` INTEGER NOT NULL, `weightUnit` TEXT NOT NULL, `json` TEXT NOT NULL, `updatedAt` TEXT NOT NULL, PRIMARY KEY(`id`));
+CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT);
+INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b6fcf8c5168066909e9da8701a350ea8');

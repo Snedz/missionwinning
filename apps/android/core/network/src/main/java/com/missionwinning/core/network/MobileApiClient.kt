@@ -96,11 +96,11 @@ class MobileApiClient(
         }
     }
 
-    suspend fun pushWorkouts(workouts: List<SyncWorkoutDto>): Result<SyncPushResponseDto> =
+    suspend fun pushWorkouts(workouts: List<SyncWorkoutDto>, accessToken: String? = null): Result<SyncPushResponseDto> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val payload = json.encodeToString(SyncPushRequestDto(workouts = workouts))
-                val req = requestBuilder("/api/mobile/sync/workouts")
+                val req = requestBuilder("/api/mobile/sync/workouts", accessToken)
                     .post(payload.toRequestBody(media))
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -180,23 +180,24 @@ class MobileApiClient(
             }
         }
 
-    suspend fun pushPrefs(prefs: SyncPrefsDto): Result<Unit> =
+    suspend fun pushPrefs(prefs: SyncPrefsDto, accessToken: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val payload = json.encodeToString(SyncPrefsPushRequestDto(prefs = prefs))
-                val req = requestBuilder("/api/mobile/sync/prefs")
+                val req = requestBuilder("/api/mobile/sync/prefs", accessToken)
                     .post(payload.toRequestBody(media))
                     .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) error("sync prefs push ${resp.code}")
+                    !json.decodeFromString<SyncPrefsPushAck>(resp.body!!.string()).skipped
                 }
             }
         }
 
-    suspend fun pullPrefs(): Result<SyncPrefsPullResponseDto> =
+    suspend fun pullPrefs(accessToken: String): Result<SyncPrefsPullResponseDto> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val req = requestBuilder("/api/mobile/sync/prefs")
+                val req = requestBuilder("/api/mobile/sync/prefs", accessToken)
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -297,6 +298,9 @@ class MobileApiClient(
             }
         }
     }
+
+    @kotlinx.serialization.Serializable
+    private data class SyncPrefsPushAck(val skipped: Boolean = false)
 
     private fun requestBuilder(path: String, accessToken: String? = null): Request.Builder {
         val b = Request.Builder().url(baseUrl.trimEnd('/') + path)

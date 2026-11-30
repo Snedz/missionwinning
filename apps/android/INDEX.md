@@ -82,6 +82,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) and product [docs/contracts/MODULE.md](..
 
 - Account: **Import CSV** (the set-table logger + MW), export MW CSV / the set-table logger CSV / JSON (share sheet)
 - Sync pull up to 50 pages; `SyncRunResult` + conflict notes (local pending wins)
+- Room **v12** keeps every workout and outbox row on upgrade. Downloaded workouts only show to their verified owner; Account → **Recover local workouts** deliberately links unsynced local rows to the signed-in account before Retry.
 - Free forever — import/export never gated
 
 ## Wear + Health Connect depth (Phase 13)
