@@ -81,8 +81,7 @@ class SyncEngine(
                 pullRoutines(session)
                 pushCustoms()
                 pullCustoms(session)
-                pushPrefs()
-                pullPrefs()
+                if (authRepository?.sessionForSync()?.accessToken == session.accessToken) syncPrefs(session)
             }.exceptionOrNull()?.message
         }
 
@@ -284,34 +283,65 @@ class SyncEngine(
         lastCustomsMerged++
     }
 
-    private suspend fun pushPrefs() {
+    private suspend fun syncPrefs(session: AuthSession) {
         val client = api ?: return
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 1
-        val prefs = SyncPrefsDto(
-            weightUnit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT) ?: "kg",
-            defaultRestSeconds = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull() ?: 60,
-            equipment = dao.getPref(MwRepository.KEY_EQUIPMENT) ?: "bodyweight",
-            barWeightKg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull() ?: 20.0,
-            barWeightLb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull() ?: 45.0,
-            revision = localRev,
-            updatedAt = java.time.Instant.now().toString(),
-        )
-        client.pushPrefs(prefs).onSuccess {
-            dao.setPref(PrefEntity(KEY_PREFS_REVISION, localRev.toString()))
+        val remote = client.pullPrefs(session.accessToken).getOrThrow().prefs
+        val (prefs, pending) = db.withTransaction {
+            if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction null
+            val baseline = if (dao.getPref(KEY_PREFS_ACCOUNT) == session.userId) {
+                dao.getPref(KEY_PREFS_BASELINE)?.let { json.decodeFromString<SyncPrefsDto>(it) }
+            } else null
+            val local = readLocalPrefs()
+            val recordedEdits = dao.pendingPrefs(session.userId)
+            val pendingEdits = if (baseline == null) recordedEdits else recordedEdits.filter { (key, value) ->
+                baseline.withPendingPrefs(mapOf(key to value)) != baseline
+            }
+            if (recordedEdits != pendingEdits) dao.savePendingPrefs(session.userId, pendingEdits)
+            val target = if (remote == null) local else if (baseline != null && local != null) {
+                mergePrefChanges(local, baseline, remote)
+            } else remote
+            val merged = target?.withPendingPrefs(pendingEdits) ?: return@withTransaction null
+            if (remote != null && merged == remote) {
+                if (pendingEdits.isNotEmpty()) dao.savePendingPrefs(session.userId, emptyMap())
+                applySyncedPrefs(remote, session.userId)
+                return@withTransaction null
+            }
+            merged.copy(
+                revision = (remote?.revision ?: 0) + 1,
+                updatedAt = java.time.Instant.now().toString(),
+            ) to pendingEdits
+        } ?: return
+        if (!client.pushPrefs(prefs, session.accessToken).getOrThrow()) return
+        db.withTransaction {
+            val current = dao.pendingPrefs(session.userId)
+            val unacknowledged = current.filter { (key, value) -> pending[key] != value }
+            if (unacknowledged != current) dao.savePendingPrefs(session.userId, unacknowledged)
+            if (dao.getPref(TokenStore.KEY_USER_ID) == session.userId) {
+                applySyncedPrefs(prefs, session.userId, prefs.withPendingPrefs(unacknowledged))
+            }
         }
     }
 
-    private suspend fun pullPrefs() {
-        val client = api ?: return
-        val remote = client.pullPrefs().getOrNull()?.prefs ?: return
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 0
-        if (remote.revision <= localRev) return
-        dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, remote.weightUnit))
-        dao.setPref(PrefEntity(MwRepository.KEY_DEFAULT_REST, remote.defaultRestSeconds.toString()))
-        dao.setPref(PrefEntity(MwRepository.KEY_EQUIPMENT, remote.equipment))
-        dao.setPref(PrefEntity(MwRepository.KEY_BAR_KG, remote.barWeightKg.toString()))
-        dao.setPref(PrefEntity(MwRepository.KEY_BAR_LB, remote.barWeightLb.toString()))
-        dao.setPref(PrefEntity(KEY_PREFS_REVISION, remote.revision.toString()))
+    private suspend fun readLocalPrefs(): SyncPrefsDto? {
+        val unit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT)
+        val rest = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull()
+        val equipment = dao.getPref(MwRepository.KEY_EQUIPMENT)
+        val kg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull()
+        val lb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull()
+        val revision = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
+        if (revision == null && unit == null && rest == null && equipment == null && kg == null && lb == null) return null
+        return SyncPrefsDto(unit ?: "kg", rest ?: 60, equipment ?: "bodyweight", kg ?: 20.0, lb ?: 45.0, revision ?: 1)
+    }
+
+    private suspend fun applySyncedPrefs(baseline: SyncPrefsDto, ownerId: String, local: SyncPrefsDto = baseline) {
+        dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, local.weightUnit))
+        dao.setPref(PrefEntity(MwRepository.KEY_DEFAULT_REST, local.defaultRestSeconds.toString()))
+        dao.setPref(PrefEntity(MwRepository.KEY_EQUIPMENT, local.equipment))
+        dao.setPref(PrefEntity(MwRepository.KEY_BAR_KG, local.barWeightKg.toString()))
+        dao.setPref(PrefEntity(MwRepository.KEY_BAR_LB, local.barWeightLb.toString()))
+        dao.setPref(PrefEntity(KEY_PREFS_REVISION, baseline.revision.toString()))
+        dao.setPref(PrefEntity(KEY_PREFS_ACCOUNT, ownerId))
+        dao.setPref(PrefEntity(KEY_PREFS_BASELINE, json.encodeToString(baseline)))
     }
 
     private suspend fun pushPending() {
@@ -738,6 +768,8 @@ class SyncEngine(
         const val KEY_ROUTINE_SYNC_CURSOR = "routine_sync_pull_cursor"
         const val KEY_CUSTOM_SYNC_CURSOR = "custom_sync_pull_cursor"
         const val KEY_PREFS_REVISION = "cloud_prefs_revision"
+        internal const val KEY_PREFS_ACCOUNT = "cloud_prefs_account"
+        private const val KEY_PREFS_BASELINE = "cloud_prefs_baseline"
         const val KEY_LAST_SYNC_SUMMARY = "sync_last_summary"
         const val KEY_LAST_CONFLICT_NOTE = "sync_last_conflict"
         const val KEY_CONFLICT_INBOX = "sync_conflict_inbox"
