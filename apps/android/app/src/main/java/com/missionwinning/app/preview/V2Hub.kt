@@ -51,7 +51,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private data class TodayData(val plan: CoachPlanDto, val draft: SessionDraftRepository.DraftPayload?)
+private data class TodayData(val plan: CoachPlanDto, val draft: SessionDraftRepository.DraftPayload?, val today: LocalDate)
 private data class VictoryData(val setCount: Int, val exerciseIds: List<String>)
 
 @Composable
@@ -63,13 +63,13 @@ internal fun V2Today(
     onHistory: () -> Unit,
 ) {
     val data by produceState<TodayData?>(null, repository, drafts) {
-        value = TodayData(repository.ensureCoachPlan(preferNetwork = false).plan, drafts.load()?.takeIf { it.exercises.isNotEmpty() })
+        value = TodayData(repository.ensureCoachPlan(preferNetwork = false).plan, drafts.load()?.takeIf { it.exercises.isNotEmpty() }, repository.coachToday())
     }
     V2Theme {
         V2Page(stringResource(R.string.v2_today), stringResource(R.string.v2_marker_today)) {
             Text(stringResource(R.string.v2_offline_intro), style = MaterialTheme.typography.bodyLarge)
             val draft = data?.draft
-            val next = data?.plan?.nextSession()
+            val next = data?.let { it.plan.nextSession(it.today.dayOfWeek.value - 1) }
             when {
                 draft != null -> {
                     V2Label(stringResource(R.string.v2_draft))
@@ -102,13 +102,16 @@ internal fun V2Coach(
     onStart: (String, String, Int) -> Unit,
 ) {
     var plan by remember(repository) { mutableStateOf<CoachPlanDto?>(null) }
+    var today by remember(repository) { mutableStateOf<LocalDate?>(null) }
     var draft by remember(drafts) { mutableStateOf<SessionDraftRepository.DraftPayload?>(null) }
     var rebuilding by remember { mutableStateOf(false) }
     var rebuildFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(repository, drafts, change) {
         draft = drafts.load()?.takeIf { it.exercises.isNotEmpty() }
-        plan = repository.openCoach().plan
+        val opened = repository.openCoach().plan
+        today = repository.coachToday()
+        plan = opened
     }
     V2Theme {
         V2Page(stringResource(R.string.v2_coach), stringResource(R.string.v2_marker_coach)) {
@@ -117,7 +120,7 @@ internal fun V2Coach(
                 Text(stringResource(R.string.v2_loading))
             } else {
                 V2Label(stringResource(R.string.v2_revision, current.revision))
-                val next = current.nextSession()
+                val next = today?.let { current.nextSession(it.dayOfWeek.value - 1) }
                 if (next != null) {
                     SessionSummary(next, current.weightUnit)
                 } else {
@@ -194,19 +197,19 @@ internal fun V2Victory(
             value = VictoryData(sets.size, sets.map { it.exerciseId })
         }
     }
-    val plan by produceState<CoachPlanDto?>(null, repository, workout, change) {
-        value = if (!workout?.exerciseIds.isNullOrEmpty()) repository.ensureCoachPlan(preferNetwork = false).plan else null
+    val coach by produceState<Pair<CoachPlanDto, LocalDate>?>(null, repository, workout, change) {
+        value = if (!workout?.exerciseIds.isNullOrEmpty()) repository.ensureCoachPlan(preferNetwork = false).plan to repository.coachToday() else null
     }
     V2Theme {
         V2Page(stringResource(R.string.v2_victory), stringResource(R.string.v2_marker_victory), bottomInset = true) {
             Text(name, style = MaterialTheme.typography.headlineSmall)
             workout?.let { Text(pluralStringResource(R.plurals.v2_saved_sets, it.setCount, it.setCount)) }
-            val targets = plan?.nextTargetsFor(workout?.exerciseIds.orEmpty()).orEmpty()
+            val targets = coach?.let { (plan, today) -> plan.nextTargetsFor(workout?.exerciseIds.orEmpty(), today) }.orEmpty()
             if (targets.isNotEmpty()) {
                 V2Rule()
                 V2Label(stringResource(R.string.v2_next_time))
                 Text(stringResource(R.string.v2_next_time_source))
-                targets.forEach { ExerciseTarget(it, plan?.weightUnit) }
+                targets.forEach { ExerciseTarget(it, coach?.first?.weightUnit) }
             }
             V2Action(stringResource(R.string.v2_open_coach), onClick = onCoach)
             V2Secondary(stringResource(R.string.v2_open_history), Modifier.fillMaxWidth(), onClick = onHistory)

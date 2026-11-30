@@ -81,6 +81,8 @@ class CoachPlanRepository(
     suspend fun archivedCoachPlan(weekStart: String): CoachPlanResponseDto? =
         dao.getPref(archiveKey(currentAccount(), weekStart))?.let(::decode)
 
+    suspend fun coachToday(now: Instant = Instant.now()): LocalDate = now.atZone(trainingZone()).toLocalDate()
+
     suspend fun seedAdaptDemo(): CoachPlanResponseDto {
         val equip = prefs.equipmentProfile()
         val remote = api?.postCoachPlan(equipment = equip, withAdaptDemo = true)?.getOrNull()

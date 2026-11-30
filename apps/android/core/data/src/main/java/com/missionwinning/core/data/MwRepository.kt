@@ -62,6 +62,7 @@ class MwRepository(
     suspend fun ensureCoachPlan(preferNetwork: Boolean = true): CoachPlanResponseDto =
         coach.ensureCoachPlan(preferNetwork)
     suspend fun openCoach(): CoachPlanResponseDto = coach.openCoach()
+    suspend fun coachToday() = coach.coachToday()
     suspend fun seedAdaptDemo(): CoachPlanResponseDto = coach.seedAdaptDemo()
     suspend fun markSessionDone(sessionId: String, workoutId: String, planWeekStart: String?) =
         coach.markSessionDone(sessionId, workoutId, planWeekStart)
