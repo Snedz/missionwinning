@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isUsableActiveWorkout, hasLoggedWork } from '@/store/workoutStore';
+import { isUsableActiveWorkout } from '@/store/workoutStore';
+import { hasLoggedWork } from '@/lib/workout/hasLoggedWork';
 
 /**
  * What comes back from device storage is not what `partialize` wrote.
@@ -126,12 +127,12 @@ describe('the onboarding call site', () => {
     );
     const finish = src.slice(src.indexOf('const finish ='), src.indexOf('const handleBegin'));
     assert.ok(
-      finish.includes('hasLoggedWork'),
+      finish.includes('activeSessionHasLoggedWorkFromStorage') || finish.includes('hasLoggedWork'),
       'WelcomePage.finish() must ask whether there is work to resume on /active'
     );
     assert.ok(
-      finish.includes('idayFinishPath'),
-      'default I-Day finish delegates to idayFinishPath — cold Begin opens Train'
+      finish.includes('welcomeBeginDestination') || finish.includes('idayFinishPath'),
+      'default I-Day finish delegates to welcomeBeginDestination — cold Begin opens Train'
     );
     assert.ok(
       !finish.includes('startWorkout('),

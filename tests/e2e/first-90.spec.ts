@@ -197,6 +197,17 @@ test.describe('First 90 seconds @gate', () => {
     );
   });
 
+  test('gated /private Log a set opens Train without an access cookie', async ({ page, context }) => {
+    await context.clearCookies();
+    await page.goto('/private', { waitUntil: 'domcontentloaded' });
+    await page.locator('a.gate-log').first().click();
+    await expect(page).toHaveURL(/\/welcome/, { timeout: 15_000 });
+    const cta = page.locator('[data-welcome-begin][href="/active"]').first();
+    await expect(cta).toBeVisible();
+    await cta.click();
+    await expect(page).toHaveURL(/\/active/, { timeout: 15_000 });
+  });
+
   test('the homepage action opens the first-run path', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 

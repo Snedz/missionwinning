@@ -120,6 +120,23 @@ class ShellUpgradeTest {
         assertTrue(runBlocking { entry.drafts().load()?.exercises?.single()?.sets?.single()?.done == true })
     }
 
+    @Test fun workoutFinishedInLegacyShellIsNotResumableInPreview() {
+        val entry = seedCompletedDraft()
+        val draft = checkNotNull(runBlocking { entry.drafts().load() })
+        launch(preview = false, resume = draft)
+        await(draft.workoutName)
+        await("Finish workout · lock session").click()
+        await("Session locked")
+        device.waitForIdle()
+        assertTrue(runBlocking { entry.repository().recentWorkouts().any { it.sessionId == draft.sessionId } })
+
+        launch(preview = true)
+        await("MISSION WINNING / 01")
+        assertNull("Legacy finish recreated the shared draft", runBlocking { entry.drafts().load()?.sessionId })
+        await("Quick log")
+        assertFalse(device.hasObject(By.text("Resume workout")))
+    }
+
     @Test fun discardingFromPreviewFullControlsClearsTheDraft() {
         val entry = seedCompletedDraft()
         launch(preview = true)
@@ -177,10 +194,15 @@ class ShellUpgradeTest {
         return entry
     }
 
-    private fun launch(preview: Boolean? = null) {
+    private fun launch(preview: Boolean? = null, resume: SessionDraftRepository.DraftPayload? = null) {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if (preview != null) intent.putExtra(ShellPreview.EXTRA, preview)
+        if (resume != null) {
+            intent.putExtra(MainActivity.EXTRA_OPEN_ACTIVE, true)
+            intent.putExtra(MainActivity.EXTRA_SESSION_ID, resume.sessionId)
+            intent.putExtra(MainActivity.EXTRA_WORKOUT_NAME, resume.workoutName)
+        }
         context.startActivity(intent)
     }
 

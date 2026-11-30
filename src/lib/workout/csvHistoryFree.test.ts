@@ -134,6 +134,7 @@ describe('csvHistoryFree', () => {
       'set-table-a-sample.csv',
       'set-table-b-sample.csv',
       'strong-empty.csv',
+      'strong-extended-header.csv',
       'strong-malformed-row.csv',
       'strong-one-workout.csv',
     ]);
