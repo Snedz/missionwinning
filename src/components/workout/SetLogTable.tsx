@@ -651,7 +651,6 @@ function SetRowLoadField({
       }}
       onChange={(e) => {
         setDraft(e.target.value);
-        commit(e.target.value);
       }}
       onBlur={() => {
         setFocused(false);

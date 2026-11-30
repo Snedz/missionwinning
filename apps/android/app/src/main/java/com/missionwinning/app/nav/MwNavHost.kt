@@ -244,8 +244,8 @@ fun MwNavHost(
                     )
                     }
                 }
-                composable(V2_HISTORY) {
-                    if (v2Shell) {
+                if (v2Shell) {
+                    composable(V2_HISTORY) {
                         V2History(
                             repository = repository,
                             onWorkout = { nav.navigate(Routes.history(it)) },

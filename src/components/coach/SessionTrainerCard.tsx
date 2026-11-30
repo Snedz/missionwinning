@@ -18,6 +18,7 @@ import {
   libraryHrefForExercise,
   type SessionTrainerSeed,
 } from '@/lib/coach/sessionTrainer';
+import { useCoachApiReachable } from '@/hooks/useCoachApiReachable';
 import { useSafetyTrainDecision } from '@/hooks/useSafetyTrainDecision';
 import { guardTrainNowText } from '@/lib/safetyTrainGuidance';
 
@@ -28,6 +29,7 @@ type Props = {
 
 export function SessionTrainerCard({ seed, surface }: Props) {
   const { t } = useTranslation();
+  const coachApiReachable = useCoachApiReachable();
   const decision = useSafetyTrainDecision(seed?.exerciseName);
   const [cue, setCue] = useState<string | null>(null);
   const [resolvedName, setResolvedName] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function SessionTrainerCard({ seed, surface }: Props) {
   }, [exerciseId, weight, reps]);
 
   useEffect(() => {
-    if (!voiceKey || decision.mode !== 'clear') return;
+    if (!coachApiReachable || !voiceKey || decision.mode !== 'clear') return;
     const snap = { weight, reps };
     const ac = new AbortController();
     void (async () => {
@@ -118,7 +120,7 @@ export function SessionTrainerCard({ seed, surface }: Props) {
     return () => ac.abort();
     // Weight and reps stay on the local line. One model call per lift, not per set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voiceKey, exerciseId, name, unit, setsLeft, cue, planLabel, decision.mode]);
+  }, [coachApiReachable, voiceKey, exerciseId, name, unit, setsLeft, cue, planLabel, decision.mode]);
 
   if (!seed) {
     return (

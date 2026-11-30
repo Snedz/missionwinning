@@ -135,6 +135,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) and product [docs/contracts/MODULE.md](..
 - Screenshots: `python3 scripts/wedge-adb-walk.py --screenshots` → [store-assets/](store-assets/)
 - Room schemas: `core/data/schemas/` (`exportSchema = true`)
 - Offline Coach uses the web beginner/strength catalog and seeded ranking for its starter sessions; prescriptions and adaptation remain server-authoritative. To refresh the checked-in catalog, run `npx tsx apps/android/scripts/generate-offline-coach-catalog.ts > apps/android/core/model/src/main/java/com/missionwinning/core/model/OfflineCoachCatalog.kt` from the repo root.
+- Regenerate the starter parity fixture from the web planner with `npx tsx apps/android/scripts/generate-coach-parity.ts`. Write stdout to a separate file before replacing `core/data/src/test/resources/coach-parity.json`, since the generator reads the existing fixture for its inputs.
 - Play upload: `-Pmw.requireUploadKeystore=true` fails without `keystore.properties`
 
 ## Commands

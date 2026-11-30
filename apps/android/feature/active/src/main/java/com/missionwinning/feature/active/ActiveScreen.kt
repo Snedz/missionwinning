@@ -97,8 +97,9 @@ fun ActiveRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(sessionId, workoutName, targetSets) {
-        viewModel.start(sessionId, workoutName, targetSets)
+    val preview = presentation != null
+    LaunchedEffect(sessionId, workoutName, targetSets, preview) {
+        viewModel.start(sessionId, workoutName, targetSets, previewDraftHandling = preview)
     }
 
     LaunchedEffect(state.finished) {

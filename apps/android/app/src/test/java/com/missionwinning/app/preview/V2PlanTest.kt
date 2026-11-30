@@ -28,6 +28,8 @@ class V2PlanTest {
         assertTrue(ShellPreview.enabled(debug = true, savedOptIn = true, requested = null))
         assertFalse(ShellPreview.enabled(debug = true, savedOptIn = true, requested = false))
         assertFalse(ShellPreview.enabled(debug = false, savedOptIn = true, requested = true))
+        assertFalse(ShellPreview.enabled(debug = false, savedOptIn = true, requested = null))
+        assertFalse(ShellPreview.enabled(debug = false, savedOptIn = false, requested = true))
     }
 
     @Test fun emptyPrescriptionIsNotANextWorkout() {
