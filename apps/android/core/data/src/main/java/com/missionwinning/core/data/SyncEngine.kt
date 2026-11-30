@@ -81,7 +81,7 @@ class SyncEngine(
                 pullRoutines(session)
                 pushCustoms()
                 pullCustoms(session)
-                if (authRepository.sessionForSync()?.accessToken == session.accessToken) syncPrefs(session)
+                if (authRepository?.sessionForSync()?.accessToken == session.accessToken) syncPrefs(session)
             }.exceptionOrNull()?.message
         }
 
