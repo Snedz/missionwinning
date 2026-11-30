@@ -27,6 +27,7 @@ export const ATHLETE_LOCAL_KEEP = [
   STORAGE_KEYS.privacyConsent,
   STORAGE_KEYS.analyticsPref,
   STORAGE_KEYS.localeChoice,
+  STORAGE_KEYS.webTheme,
   STORAGE_KEYS.langExplicit,
   STORAGE_KEYS.countryPref,
   STORAGE_KEYS.regionDefaults,
@@ -143,7 +144,7 @@ export function stripRestrictedHealthLocal(): void {
 }
 
 /**
- * Remove athlete-owned keys. Consent, analytics choice, locale, region, and
+ * Remove athlete-owned keys. Consent, analytics choice, locale, appearance, region, and
  * the local gate flag stay. Prefix families (`mw_event_*`, …) go too.
  */
 export function clearAthleteLocalState(): void {
