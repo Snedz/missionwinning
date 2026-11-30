@@ -64,7 +64,8 @@ class SyncEngine(
                 error = "Sign in to sync cloud history",
             )
         }
-        if (authRepository?.accessTokenOrNull().isNullOrBlank()) {
+        val session = authRepository?.sessionForSync()?.takeIf { it.accessToken == token && it.userId.isNotBlank() }
+        if (session == null) {
             return@withLock SyncRunResult(
                 remainingUnsynced = dao.unsyncedWorkoutCount(),
                 error = "Sign in to sync cloud history",
@@ -75,13 +76,12 @@ class SyncEngine(
         val elapsed = measureTimeMillis {
             pushError = runCatching {
                 pushPending()
-                pullMerge()
+                pullMerge(session)
                 pushRoutines()
-                pullRoutines()
+                pullRoutines(session)
                 pushCustoms()
-                pullCustoms()
-                val session = TokenStore(db).load()
-                if (session != null && session.userId.isNotBlank() && session.accessToken == token) syncPrefs(session)
+                pullCustoms(session)
+                if (authRepository.sessionForSync()?.accessToken == session.accessToken) syncPrefs(session)
             }.exceptionOrNull()?.message
         }
 
@@ -227,12 +227,16 @@ class SyncEngine(
         }
     }
 
-    private suspend fun pullCustoms() {
+    private suspend fun pullCustoms(session: AuthSession) {
         val client = api ?: return
-        var cursor = dao.getPref(KEY_CUSTOM_SYNC_CURSOR) ?: "1970-01-01T00:00:00.000Z"
+        val cursorKey = "account:${session.userId}:$KEY_CUSTOM_SYNC_CURSOR"
+        var cursor = dao.getPref(cursorKey) ?: "1970-01-01T00:00:00.000Z"
         var guard = 0
         while (guard++ < 50) {
-            val page = client.pullCustoms(since = cursor, limit = 100).getOrElse { return }
+            if (authRepository?.sessionForSync()?.userId != session.userId) return
+            val page = client.pullCustoms(since = cursor, limit = 100, accessToken = session.accessToken)
+                .getOrElse { return }
+            if (authRepository.sessionForSync()?.userId != session.userId) return
             lastCustomPages++
             if (page.items.isEmpty()) break
             for (item in page.items) {
@@ -241,11 +245,11 @@ class SyncEngine(
             val next = page.nextCursor
             if (next.isNullOrBlank() || next == cursor) {
                 page.items.lastOrNull()?.updatedAt?.let { cursor = it }
-                dao.setPref(PrefEntity(KEY_CUSTOM_SYNC_CURSOR, cursor))
+                dao.setPref(PrefEntity(cursorKey, cursor))
                 break
             }
             cursor = next
-            dao.setPref(PrefEntity(KEY_CUSTOM_SYNC_CURSOR, cursor))
+            dao.setPref(PrefEntity(cursorKey, cursor))
         }
     }
 
@@ -412,13 +416,17 @@ class SyncEngine(
         }
     }
 
-    private suspend fun pullMerge() {
+    private suspend fun pullMerge(session: AuthSession) {
         val client = api ?: return
-        var cursor = dao.getPref(KEY_SYNC_CURSOR) ?: "1970-01-01T00:00:00.000Z"
+        val cursorKey = "account:${session.userId}:$KEY_SYNC_CURSOR"
+        var cursor = dao.getPref(cursorKey) ?: "1970-01-01T00:00:00.000Z"
         var guard = 0
         // Phase 12: more pages for large histories (5000 workouts @ 100/page)
         while (guard++ < 50) {
-            val page = client.pullWorkouts(since = cursor, limit = 100).getOrElse { return }
+            if (authRepository?.sessionForSync()?.userId != session.userId) return
+            val page = client.pullWorkouts(since = cursor, limit = 100, accessToken = session.accessToken)
+                .getOrElse { return }
+            if (authRepository.sessionForSync()?.userId != session.userId) return
             lastWorkoutPages++
             if (page.items.isEmpty()) break
             for (item in page.items) {
@@ -427,11 +435,11 @@ class SyncEngine(
             val next = page.nextCursor
             if (next.isNullOrBlank() || next == cursor) {
                 page.items.lastOrNull()?.updatedAt?.let { cursor = it }
-                dao.setPref(PrefEntity(KEY_SYNC_CURSOR, cursor))
+                dao.setPref(PrefEntity(cursorKey, cursor))
                 break
             }
             cursor = next
-            dao.setPref(PrefEntity(KEY_SYNC_CURSOR, cursor))
+            dao.setPref(PrefEntity(cursorKey, cursor))
         }
     }
 
@@ -643,12 +651,16 @@ class SyncEngine(
         }
     }
 
-    private suspend fun pullRoutines() {
+    private suspend fun pullRoutines(session: AuthSession) {
         val client = api ?: return
-        var cursor = dao.getPref(KEY_ROUTINE_SYNC_CURSOR) ?: "1970-01-01T00:00:00.000Z"
+        val cursorKey = "account:${session.userId}:$KEY_ROUTINE_SYNC_CURSOR"
+        var cursor = dao.getPref(cursorKey) ?: "1970-01-01T00:00:00.000Z"
         var guard = 0
         while (guard++ < 50) {
-            val page = client.pullRoutines(since = cursor, limit = 100).getOrElse { return }
+            if (authRepository?.sessionForSync()?.userId != session.userId) return
+            val page = client.pullRoutines(since = cursor, limit = 100, accessToken = session.accessToken)
+                .getOrElse { return }
+            if (authRepository.sessionForSync()?.userId != session.userId) return
             lastRoutinePages++
             if (page.items.isEmpty()) break
             for (item in page.items) {
@@ -657,11 +669,11 @@ class SyncEngine(
             val next = page.nextCursor
             if (next.isNullOrBlank() || next == cursor) {
                 page.items.lastOrNull()?.updatedAt?.let { cursor = it }
-                dao.setPref(PrefEntity(KEY_ROUTINE_SYNC_CURSOR, cursor))
+                dao.setPref(PrefEntity(cursorKey, cursor))
                 break
             }
             cursor = next
-            dao.setPref(PrefEntity(KEY_ROUTINE_SYNC_CURSOR, cursor))
+            dao.setPref(PrefEntity(cursorKey, cursor))
         }
     }
 
