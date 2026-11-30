@@ -421,6 +421,9 @@ export function pairTokens(tokens) {
       add(key, '--background');
       continue;
     }
+    if (key === '--primary-foreground') {
+      add(key, '--accent-700');
+    }
     if (key === '--primary-foreground' && has('--primary-fill')) {
       add(key, '--primary-fill');
       add(key, '--primary-fill-hover');
