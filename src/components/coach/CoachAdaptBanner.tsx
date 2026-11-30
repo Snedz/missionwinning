@@ -27,6 +27,10 @@ import {
   buildWeekRationale,
   type WeekRationaleHints,
 } from '@/lib/coach/weekRationale';
+import { PlateauSwapCta } from '@/components/coach/PlateauSwapCta';
+import { primaryPlateauSwapOffer } from '@/lib/coach/plateauSwap';
+import type { CoachContext } from '@/lib/coach/types';
+import type { CompletedWorkoutLog } from '@/types';
 import { useStartCoachSession } from '@/hooks/useStartCoachSession';
 import { useUnits } from '@/hooks/useUnits';
 import { weightUnitLabel } from '@/lib/units';
@@ -58,6 +62,10 @@ type Props = {
    * (full Coach week block after generate). Compact Today keeps adapt-only.
    */
   showWeekRationale?: boolean;
+  coachCtx?: CoachContext;
+  workoutHistory?: CompletedWorkoutLog[];
+  onPlateauSwap?: (fromExerciseId: string, toExerciseId: string) => boolean;
+  onPlateauUndo?: () => boolean;
 };
 
 /**
@@ -75,6 +83,10 @@ export function CoachAdaptBanner({
   onAdjustToday,
   rationaleHints,
   showWeekRationale,
+  coachCtx,
+  workoutHistory = [],
+  onPlateauSwap,
+  onPlateauUndo,
 }: Props) {
   const { t, i18n } = useTranslation();
   // Above the early returns below — this component bails in two places before
@@ -134,6 +146,10 @@ export function CoachAdaptBanner({
     (plannedMiss.show ? plannedMiss.session : null) ??
     coachAdaptReentrySession(plan, todayOffset);
   const adaptSignal = hasCoachAdaptationSignal(plan);
+  const plateauOffer =
+    rationale?.kind === 'progression-plateau' && coachCtx
+      ? primaryPlateauSwapOffer(plan, workoutHistory, coachCtx.homeGymKit)
+      : null;
 
   return (
     <div
@@ -212,6 +228,17 @@ export function CoachAdaptBanner({
             })}
           </p>
         </div>
+      ) : null}
+
+      {plateauOffer && coachCtx && onPlateauSwap ? (
+        <PlateauSwapCta
+          plan={plan}
+          ctx={coachCtx}
+          exerciseId={plateauOffer.fromExerciseId}
+          compact={compact}
+          onApply={(from, to) => onPlateauSwap(from, to)}
+          onUndo={onPlateauUndo}
+        />
       ) : null}
 
       {/* Legacy adapt beats — only when structured rationale is absent (should be rare). */}

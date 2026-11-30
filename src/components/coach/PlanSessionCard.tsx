@@ -4,12 +4,13 @@
  * See: src/components/coach/INDEX.md
  */
 
+import { PlateauSwapCta } from '@/components/coach/PlateauSwapCta';
 import { PlanExerciseLine } from '@/components/coach/PlanExerciseLine';
 import { useStartCoachSession } from '@/hooks/useStartCoachSession';
 import { useTrainCta } from '@/hooks/useSafetyTrainDecision';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
-import type { PlanSession } from '@/lib/coach/types';
+import type { CoachContext, CoachPlan, PlanSession } from '@/lib/coach/types';
 import {
   buildSessionRationale,
   type SessionRationaleHints,
@@ -37,6 +38,10 @@ type Props = {
    * Session rationale paints only on the boss Start card (`.699` / F-012).
    */
   rationaleHints?: SessionRationaleHints;
+  plan?: CoachPlan;
+  coachCtx?: CoachContext;
+  onPlateauSwap?: (fromExerciseId: string, toExerciseId: string) => boolean;
+  onPlateauUndo?: () => boolean;
 };
 
 export function PlanSessionCard({
@@ -47,6 +52,10 @@ export function PlanSessionCard({
   onAdjust,
   onSwapExercise,
   rationaleHints,
+  plan,
+  coachCtx,
+  onPlateauSwap,
+  onPlateauUndo,
 }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -63,6 +72,10 @@ export function PlanSessionCard({
     primary && session.status !== 'done' && session.status !== 'missed'
       ? buildSessionRationale(session, rationaleHints)
       : null;
+  const plateauExerciseId =
+    sessionRationale?.kind === 'session-plateau'
+      ? session.exercises.find((ex) => ex.whyKey === 'coachWhyPlateauDeload')?.exerciseId
+      : undefined;
 
   const start = () => {
     if (!cta.startsWorkout) {
@@ -194,6 +207,15 @@ export function PlanSessionCard({
             </>
           )}
         </div>
+      ) : null}
+      {plateauExerciseId && plan && coachCtx && onPlateauSwap ? (
+        <PlateauSwapCta
+          plan={plan}
+          ctx={coachCtx}
+          exerciseId={plateauExerciseId}
+          onApply={(from, to) => onPlateauSwap(from, to)}
+          onUndo={onPlateauUndo}
+        />
       ) : null}
       <ul className="house-session-lifts">
         {session.exercises.map((ex) => (

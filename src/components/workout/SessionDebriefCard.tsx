@@ -15,7 +15,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Volume2, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PlateauSwapCta } from '@/components/coach/PlateauSwapCta';
 import { WindDownOptIn } from '@/components/workout/WindDownOptIn';
+import { useCoachPlan } from '@/hooks/useCoachPlan';
 import type { Debrief } from '@/lib/coach/debrief';
 import { track } from '@/lib/analytics';
 import { upsertTodayPartial } from '@/lib/mindCheckIns';
@@ -57,6 +59,7 @@ const REPLY_DEFAULT: Record<string, string> = {
 
 export function SessionDebriefCard({ debrief, fragments }: Props) {
   const { t } = useTranslation();
+  const { plan, ctx, applyPlateauSwap, undoPlateauSwap } = useCoachPlan();
   const [answered, setAnswered] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
 
@@ -139,6 +142,16 @@ export function SessionDebriefCard({ debrief, fragments }: Props) {
           </li>
         ))}
       </ul>
+
+      {debrief.plateauOffer && plan && ctx ? (
+        <PlateauSwapCta
+          plan={plan}
+          ctx={ctx}
+          exerciseId={debrief.plateauOffer.exerciseId}
+          onApply={(from, to) => !!applyPlateauSwap(from, to)}
+          onUndo={() => !!undoPlateauSwap()}
+        />
+      ) : null}
 
       {question ? (
         <div className="mt-4">

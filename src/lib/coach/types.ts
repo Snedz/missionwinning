@@ -37,6 +37,13 @@ export interface PlanSession {
   conceptId?: CoachConceptId;
 }
 
+/** One applied plateau 1-tap swap on this plan week — undo only; logs stay unchanged. */
+export interface PlateauSwapLedgerEntry {
+  fromExerciseId: string;
+  toExerciseId: string;
+  appliedAt: string;
+}
+
 export interface CoachPlan {
   revision: number;
   weekStart: string;
@@ -47,6 +54,8 @@ export interface CoachPlan {
   equipmentProfile: EquipmentProfile;
   /** Next open session concept after adapt (.1067). */
   nextConceptId?: CoachConceptId;
+  /** Recent plateau swaps on this week — newest last. */
+  plateauSwapLedger?: PlateauSwapLedgerEntry[];
 }
 
 export interface CoachContext {
