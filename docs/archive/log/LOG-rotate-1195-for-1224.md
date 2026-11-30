@@ -1,5 +1,0 @@
-# LOG rotation for `.1224`
-
-## 2026-11-04 — Drop "Offline." from the Log a set headline (`.1195`)
-
-The public line is now "Log a set.", matching the manifest name from `.1194` ("Mission Winning — Log a set."). The /private hero h1 drops its second span (`gateTitle2` "Offline.") and is one line. The key is gone from `gateEn.ts`, the ko/ja/th/vi packs and every `public/locales/*/gate.json`. No CSS changed: `.gate-h1 span { display: block }` now styles a single span. `app/layout.tsx` titles, OpenGraph/Twitter metadata and alt text, `app/page.tsx`, `app/opengraph-image.tsx`, `routeMetadata.ts`, `seoMetadata.ts`, `cinePublicLine`/`cineHeroHeadline`, the EN `footerTagline`, the bootstrap tagline, `footerLinks.ts`, Press, Welcome/LandingDoor defaults, the three email footers, the `sites/www` home title, `i18n-allowlist.json` and `docs/design/concepts/05-exquisite.html` all follow. The tests pin the new text exactly (closing tag/quote or `^…$`) and assert that "Log a set. Offline" is absent, so a returning "Offline." fails `exquisiteComp`, `landingStatRow`, `gatedWwwHonesty`, `gatedWwwCraft` and e2e `first-90`.
