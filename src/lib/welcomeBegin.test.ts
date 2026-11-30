@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'path';
 import { runWelcomeBegin, welcomeBeginDestination } from './welcomeBegin.ts';
 import { isIDayComplete } from './missionJourney.ts';
+import { __resetForTests } from './storage/safeStorage.ts';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const read = (p: string) => readFileSync(path.join(root, p), 'utf8');
@@ -11,10 +12,13 @@ const read = (p: string) => readFileSync(path.join(root, p), 'utf8');
 describe('welcomeBegin', () => {
   const hadWindow = typeof globalThis.window !== 'undefined';
   let assignCalls: string[] = [];
+  let softNavigateCalls: string[] = [];
   let restoreAssign: (() => void) | null = null;
 
   beforeEach(() => {
+    __resetForTests();
     assignCalls = [];
+    softNavigateCalls = [];
     if (!hadWindow) {
       (globalThis as unknown as { window: unknown }).window = Object.assign(
         Object.create(globalThis),
@@ -70,9 +74,42 @@ describe('welcomeBegin', () => {
     runWelcomeBegin({
       isEdit: false,
       profile: { experience: 'beginner', equipment: 'bodyweight', primaryGoal: 'strength' },
+      softNavigate: (path) => {
+        softNavigateCalls.push(path);
+      },
     });
     assert.equal(isIDayComplete(), true);
     assert.deepEqual(assignCalls, ['/active']);
+    assert.deepEqual(softNavigateCalls, []);
+  });
+
+  it('runWelcomeBegin soft-navigates when persistence fails', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        get length() {
+          return 0;
+        },
+        key: () => null,
+        getItem: () => null,
+        setItem: () => {
+          throw new DOMException('denied', 'SecurityError');
+        },
+        removeItem: () => {},
+        clear: () => {},
+      } as Storage,
+    });
+
+    runWelcomeBegin({
+      isEdit: false,
+      profile: { experience: 'beginner', equipment: 'bodyweight', primaryGoal: 'strength' },
+      softNavigate: (path) => {
+        softNavigateCalls.push(path);
+      },
+    });
+    assert.equal(isIDayComplete(), true);
+    assert.deepEqual(softNavigateCalls, ['/active']);
+    assert.deepEqual(assignCalls, []);
   });
 });
 

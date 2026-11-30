@@ -100,12 +100,14 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
   };
 
   const finish = () => {
-    const go = (path: string) =>
+    const hardGo = (path: string) =>
       navigateAfterPrivateGateUnlock(path, (p) => window.location.assign(p));
+    const softGo = (path: string) =>
+      navigateAfterPrivateGateUnlock(path, (p) => router.push(p));
 
     if (isEdit) {
       saveProfileFields();
-      go('/profile');
+      hardGo('/profile');
       return;
     }
     saveProfileFields();
@@ -122,7 +124,8 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
       isEdit: false,
       hasLoggedWork: activeSessionHasLoggedWorkFromStorage(),
     });
-    go(dest);
+    if (persisted) hardGo(dest);
+    else softGo(dest);
   };
 
   const handleBegin = () => {
@@ -133,6 +136,7 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
         equipment,
         primaryGoal,
       },
+      softNavigate: (path) => router.push(path),
     });
   };
 
@@ -158,7 +162,6 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
           </h1>
           <Link
             href="/active"
-            role="button"
             className="house-btn house-btn-primary polish-cta"
             data-welcome-begin="1"
             onClick={(event) => {

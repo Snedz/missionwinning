@@ -59,6 +59,8 @@ function saveWelcomeProfileFields(profile: WelcomeBeginProfile): void {
 export function runWelcomeBegin(opts: {
   isEdit: boolean;
   profile: WelcomeBeginProfile;
+  /** Client transition when persistence failed — keeps in-memory safeStorage across navigation. */
+  softNavigate: (path: string) => void;
 }): void {
   if (typeof window === 'undefined') return;
 
@@ -80,5 +82,9 @@ export function runWelcomeBegin(opts: {
   if (persisted) track('iday_completed', { experience: profile.experience, equipment: profile.equipment });
 
   const dest = welcomeBeginDestination({ isEdit: false });
-  navigateAfterPrivateGateUnlock(dest, (path) => window.location.assign(path));
+  if (persisted) {
+    navigateAfterPrivateGateUnlock(dest, (path) => window.location.assign(path));
+  } else {
+    navigateAfterPrivateGateUnlock(dest, opts.softNavigate);
+  }
 }
