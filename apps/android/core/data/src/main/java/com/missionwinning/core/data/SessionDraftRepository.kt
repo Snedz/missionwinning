@@ -48,6 +48,7 @@ class SessionDraftRepository(
         val restSeconds: Int = 0,
         val defaultRestSeconds: Int = 60,
         val exercises: List<DraftExercise> = emptyList(),
+        val planWeekStart: String? = null,
     )
 
     suspend fun save(payload: DraftPayload) {
