@@ -51,8 +51,8 @@ test('I-Day finish uses idayFinishPath and never auto-starts a session', () => {
   const finish = src.slice(src.indexOf('const finish ='), src.indexOf('const handleBegin'));
   assert.match(
     finish,
-    /idayFinishPath\(/,
-    'cold Begin opens Train through idayFinishPath; finish does not start the session'
+    /welcomeBeginDestination|idayFinishPath\(/,
+    'cold Begin opens Train through welcomeBeginDestination; finish does not start the session'
   );
   assert.doesNotMatch(
     finish,

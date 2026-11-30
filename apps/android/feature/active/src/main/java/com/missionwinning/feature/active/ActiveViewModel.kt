@@ -109,6 +109,7 @@ class ActiveViewModel @Inject constructor(
     /** Absolute rest end for notification (screen-off accurate). */
     private var restDeadlineMs: Long? = null
     private var draftJob: Job? = null
+    private var preventFinishedDraftReplay = false
     /** Best prior e1RM by exerciseId from Room history (loaded on start). */
     private var priorBestE1rm: Map<String, Double> = emptyMap()
     private var priorSamples: List<Progression.SetSample> = emptyList()
@@ -127,7 +128,7 @@ class ActiveViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _state.collect { st ->
-                if (st.sessionId.isBlank() || st.workoutSaved || st.finishing) return@collect
+                if (st.sessionId.isBlank() || st.finished != null || st.workoutSaved || st.finishing) return@collect
                 if (st.exercises.isEmpty() && !MwRepository.isFreeformSession(st.sessionId)) return@collect
                 draftJob?.cancel()
                 draftJob = viewModelScope.launch {
@@ -141,7 +142,8 @@ class ActiveViewModel @Inject constructor(
     suspend fun searchExercises(query: String, equipment: String? = null, muscle: String? = null) =
         repository.searchExercises(query, equipment, muscle)
 
-    fun start(sessionId: String, workoutName: String, fallbackSets: Int) {
+    fun start(sessionId: String, workoutName: String, fallbackSets: Int, preventFinishedDraftReplay: Boolean = false) {
+        this.preventFinishedDraftReplay = preventFinishedDraftReplay
         startedAt = System.currentTimeMillis()
         restDeadlineMs = null
         viewModelScope.launch {
@@ -671,7 +673,7 @@ class ActiveViewModel @Inject constructor(
         viewModelScope.launch {
             restDeadlineMs = null
             _state.update { it.copy(finishing = true, error = null) }
-            draftJob?.cancelAndJoin()
+            if (preventFinishedDraftReplay) draftJob?.cancelAndJoin()
             ActiveSessionHub.clear()
             runCatching {
                 val snap = _state.value
@@ -719,7 +721,7 @@ class ActiveViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         finishing = false,
-                        workoutSaved = true,
+                        workoutSaved = preventFinishedDraftReplay,
                         finished = FinishedPayload(
                             name = snap.workoutName,
                             sets = entities.size,

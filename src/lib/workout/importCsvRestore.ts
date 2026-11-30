@@ -37,6 +37,19 @@ import {
   type WorkoutCsvDialect,
 } from '@/lib/workout/importCsv';
 import {
+  csvImportDateRange,
+  csvImportExerciseMatchStats,
+  csvImportSourceLabel,
+  type CsvImportDateRange,
+  type CsvImportExerciseMatchStats,
+  type CsvImportSourceLabel,
+} from '@/lib/workout/csvImportPreviewMeta';
+import {
+  peekWorkoutImportUndoBatch,
+  saveWorkoutImportUndoBatch,
+  undoLastWorkoutImport,
+} from '@/lib/workout/workoutImportUndo';
+import {
   isHevyMeasurementsCsv,
   mergeBodyMetrics,
   parseHevyMeasurementsCsv,
@@ -80,6 +93,9 @@ export interface CsvImportPreview {
   measurementAdded: number;
   measurementDuplicates: number;
   setCount: number;
+  sourceLabel: CsvImportSourceLabel;
+  dateRange: CsvImportDateRange;
+  exerciseStats: CsvImportExerciseMatchStats;
 }
 
 export interface DiaryRestoreResult extends CsvRestoreResult {
@@ -115,8 +131,13 @@ function emptyPreview(
     measurementAdded: 0,
     measurementDuplicates: 0,
     setCount: 0,
+    sourceLabel: csvImportSourceLabel(format),
+    dateRange: null,
+    exerciseStats: { matched: 0, custom: 0 },
   };
 }
+
+export { peekWorkoutImportUndoBatch, undoLastWorkoutImport };
 
 function readExistingHistory():
   | { ok: true; existing: CompletedWorkoutLog[] }
@@ -158,6 +179,9 @@ export function previewWorkoutCsvText(text: string): CsvImportPreview {
     measurementAdded: 0,
     measurementDuplicates: 0,
     setCount: countImportSets(parsed.workouts),
+    sourceLabel: csvImportSourceLabel(parsed.format),
+    dateRange: csvImportDateRange(parsed.workouts),
+    exerciseStats: csvImportExerciseMatchStats(parsed.workouts),
   };
 }
 
@@ -179,6 +203,9 @@ function previewMeasurementsText(text: string): CsvImportPreview {
     measurementAdded: added,
     measurementDuplicates: duplicates,
     setCount: 0,
+    sourceLabel: 'Other',
+    dateRange: null,
+    exerciseStats: { matched: 0, custom: 0 },
   };
 }
 
@@ -243,7 +270,14 @@ export function importWorkoutCsvText(text: string): CsvRestoreResult {
     const raw = readRaw(WORKOUT_STORE_KEY);
     const current: PersistedWorkoutState = raw ? (JSON.parse(raw) as PersistedWorkoutState) : {};
     const existing = current.state?.workoutHistory ?? [];
-    const { merged, added, duplicates } = mergeImportedLogs(existing, parsed.workouts);
+    const { merged, added, duplicates, addedIds } = mergeImportedLogs(existing, parsed.workouts);
+    if (added > 0) {
+      saveWorkoutImportUndoBatch({
+        format: parsed.format,
+        added,
+        addedIds,
+      });
+    }
     const next: PersistedWorkoutState = {
       ...current,
       version: current.version ?? 0,

@@ -9,11 +9,20 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { WorkoutCsvImportPreview } from '@/components/workout/WorkoutCsvImportPreview';
 import {
   decideApplySessionCsv,
   decideImportSessionCsv,
   type ImportSessionCsvDecision,
+  type SessionCsvFormat,
 } from '@/lib/history/importSessionCsv';
+import {
+  csvImportDateRange,
+  csvImportExerciseMatchStats,
+  csvImportSourceLabel,
+} from '@/lib/workout/csvImportPreviewMeta';
+import type { CsvFormat } from '@/lib/workout/importCsv';
+import { saveWorkoutImportUndoBatch } from '@/lib/workout/workoutImportUndo';
 import { readRaw } from '@/lib/storage/safeStorage';
 import { STORAGE_KEYS } from '@/lib/storage/keys';
 import type { UnitsPref } from '@/lib/units';
@@ -27,6 +36,11 @@ type Props = {
 
 function displayUnits(): UnitsPref {
   return readRaw(STORAGE_KEYS.units) === 'imperial' ? 'imperial' : 'metric';
+}
+
+function persistFormat(format: SessionCsvFormat): CsvFormat | null {
+  if (format === 'set-table-a' || format === 'set-table-b') return format;
+  return null;
 }
 
 export function HistorySessionCsvImport({ history, onApply, onCancel }: Props) {
@@ -53,9 +67,22 @@ export function HistorySessionCsvImport({ history, onApply, onCancel }: Props) {
 
   function requestMerge(): void {
     const decision = decideApplySessionCsv({ history, parsed });
-    if (decision.kind !== 'apply') return;
+    if (decision.kind !== 'apply' || parsed.kind !== 'ready') return;
+    saveWorkoutImportUndoBatch({
+      format: persistFormat(parsed.format),
+      added: decision.added,
+      addedIds: decision.addedIds,
+    });
     onApply(decision.next);
   }
+
+  const previewMeta = ready
+    ? {
+        sourceLabel: csvImportSourceLabel(persistFormat(parsed.format)),
+        dateRange: csvImportDateRange(parsed.workouts),
+        exerciseStats: csvImportExerciseMatchStats(parsed.workouts),
+      }
+    : null;
 
   return (
     <div className="space-y-3">
@@ -75,29 +102,24 @@ export function HistorySessionCsvImport({ history, onApply, onCancel }: Props) {
       >
         {t('historySessionCsvPick', { defaultValue: 'Choose workout CSV' })}
       </Button>
-      <p className="text-sm text-muted-foreground">
-        {ready
-          ? t('historySessionCsvReady', {
-              count: parsed.workouts.length,
-              sets: parsed.setCount,
-              skipped: parsed.skippedRows,
-              defaultValue:
-                'Merge {{count}} sessions ({{sets}} sets). {{skipped}} rows skipped. Existing sessions stay.',
-            })
-          : t('historySessionCsvEmpty', {
-              defaultValue:
-                'Empty invents nothing. This door reads a session export (Date, Workout Name, Exercise Name, Set Order, Weight, Reps) or a set-table export (exercise_title, set_index).',
-            })}
-      </p>
-      {ready && parsed.unmatchedIds.length > 0 ? (
-        <p className="text-sm text-muted-foreground" data-testid="session-history-csv-unmatched">
-          {t('historySessionCsvUnmatched', {
-            count: parsed.unmatchedIds.length,
+      {ready && previewMeta ? (
+        <WorkoutCsvImportPreview
+          sourceLabel={previewMeta.sourceLabel}
+          workoutCount={parsed.workouts.length}
+          setCount={parsed.setCount}
+          dateRange={previewMeta.dateRange}
+          exerciseStats={previewMeta.exerciseStats}
+          skippedRows={parsed.skippedRows}
+          duplicates={apply?.kind === 'already' ? apply.duplicates : apply?.kind === 'apply' ? apply.duplicates : 0}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t('historySessionCsvEmpty', {
             defaultValue:
-              '{{count}} exercise names are not in the library. The sets stay under the name in the file.',
+              'Drop a Strong or Hevy workout export. No account. Confirm before it writes.',
           })}
         </p>
-      ) : null}
+      )}
       {apply?.kind === 'already' ? (
         <p className="text-sm text-muted-foreground" data-testid="session-history-csv-already">
           {t('historySessionCsvAlready', {
@@ -113,10 +135,7 @@ export function HistorySessionCsvImport({ history, onApply, onCancel }: Props) {
         disabled={!canMerge}
         onClick={requestMerge}
       >
-        {t('historySessionCsvConfirm', {
-          count: ready ? parsed.workouts.length : 0,
-          defaultValue: 'Merge {{count}} sessions from this file',
-        })}
+        {t('csvImportConfirm', { defaultValue: 'Import' })}
       </Button>
       <Button
         type="button"
