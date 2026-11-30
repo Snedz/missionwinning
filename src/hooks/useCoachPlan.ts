@@ -28,6 +28,7 @@ import {
 } from '@/lib/coach/storage';
 import type { CoachPlan } from '@/lib/coach/types';
 import { adjustTodaySession, type SessionConstraint } from '@/lib/coach/adjust';
+import { applyPlateauSwapInPlan, undoLastPlateauSwapInPlan } from '@/lib/coach/plateauSwap';
 import { swapExerciseInPlan } from '@/lib/workout/garageSwap';
 import { scheduleCoachPush } from '@/lib/coachSync';
 import { hasParqScreen } from '@/lib/journey/parqIntake';
@@ -227,6 +228,30 @@ export function useCoachPlan() {
     [plan, weekStart]
   );
 
+  /** 1-tap plateau swap across all open sessions — does not touch workout history. */
+  const applyPlateauSwap = useCallback(
+    (fromExerciseId: string, toExerciseId: string): CoachPlan | null => {
+      if (!plan || plan.weekStart !== weekStart) return null;
+      const next = applyPlateauSwapInPlan(plan, ctx, fromExerciseId, toExerciseId);
+      if (!next) return null;
+      savePlan(next);
+      scheduleCoachPush();
+      setPlan(next);
+      return next;
+    },
+    [plan, weekStart, ctx]
+  );
+
+  const undoPlateauSwap = useCallback((): CoachPlan | null => {
+    if (!plan || plan.weekStart !== weekStart) return null;
+    const next = undoLastPlateauSwapInPlan(plan, ctx);
+    if (!next) return null;
+    savePlan(next);
+    scheduleCoachPush();
+    setPlan(next);
+    return next;
+  }, [plan, weekStart, ctx]);
+
   return {
     plan: plan?.weekStart === weekStart ? plan : locked ? plan : null,
     loading: plan ? false : loading || premiumLoading,
@@ -243,5 +268,7 @@ export function useCoachPlan() {
     refresh,
     adjustToday,
     swapSessionExercise,
+    applyPlateauSwap,
+    undoPlateauSwap,
   };
 }
