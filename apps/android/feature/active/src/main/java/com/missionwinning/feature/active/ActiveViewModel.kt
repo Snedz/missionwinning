@@ -108,7 +108,7 @@ class ActiveViewModel @Inject constructor(
     /** Absolute rest end for notification (screen-off accurate). */
     private var restDeadlineMs: Long? = null
     private var draftJob: Job? = null
-    private var previewDraftHandling = false
+    private var preventFinishedDraftReplay = false
     /** Best prior e1RM by exerciseId from Room history (loaded on start). */
     private var priorBestE1rm: Map<String, Double> = emptyMap()
     private var priorSamples: List<Progression.SetSample> = emptyList()
@@ -141,8 +141,8 @@ class ActiveViewModel @Inject constructor(
     suspend fun searchExercises(query: String, equipment: String? = null, muscle: String? = null) =
         repository.searchExercises(query, equipment, muscle)
 
-    fun start(sessionId: String, workoutName: String, fallbackSets: Int, previewDraftHandling: Boolean = false) {
-        this.previewDraftHandling = previewDraftHandling
+    fun start(sessionId: String, workoutName: String, fallbackSets: Int, preventFinishedDraftReplay: Boolean = false) {
+        this.preventFinishedDraftReplay = preventFinishedDraftReplay
         startedAt = System.currentTimeMillis()
         restDeadlineMs = null
         viewModelScope.launch {
@@ -670,7 +670,7 @@ class ActiveViewModel @Inject constructor(
         viewModelScope.launch {
             restDeadlineMs = null
             _state.update { it.copy(finishing = true, error = null) }
-            if (previewDraftHandling) draftJob?.cancelAndJoin()
+            if (preventFinishedDraftReplay) draftJob?.cancelAndJoin()
             ActiveSessionHub.clear()
             runCatching {
                 val snap = _state.value
@@ -718,7 +718,7 @@ class ActiveViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         finishing = false,
-                        workoutSaved = previewDraftHandling,
+                        workoutSaved = preventFinishedDraftReplay,
                         finished = FinishedPayload(
                             name = snap.workoutName,
                             sets = entities.size,
