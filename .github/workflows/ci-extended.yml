@@ -371,6 +371,9 @@ jobs:
           ./gradlew :app:assembleDebug testDebugUnitTest --stacktrace
 
       - name: Release packaging smoke (debug-signed)
+        env:
+          MW_SUPABASE_URL: ${{ vars.MW_SUPABASE_URL }}
+          MW_SUPABASE_ANON_KEY: ${{ vars.MW_SUPABASE_ANON_KEY }}
         run: |
           ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
           test -f app/build/outputs/apk/release/app-release.apk
