@@ -162,9 +162,15 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
           </h1>
           <Link
             href="/active"
+            role="button"
             className="house-btn house-btn-primary polish-cta"
             data-welcome-begin="1"
             onClick={(event) => {
+              event.preventDefault();
+              handleBegin();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== ' ' && event.key !== 'Spacebar') return;
               event.preventDefault();
               handleBegin();
             }}
