@@ -270,12 +270,12 @@ export function importWorkoutCsvText(text: string): CsvRestoreResult {
     const raw = readRaw(WORKOUT_STORE_KEY);
     const current: PersistedWorkoutState = raw ? (JSON.parse(raw) as PersistedWorkoutState) : {};
     const existing = current.state?.workoutHistory ?? [];
-    const { merged, added, duplicates } = mergeImportedLogs(existing, parsed.workouts);
+    const { merged, added, duplicates, addedIds } = mergeImportedLogs(existing, parsed.workouts);
     if (added > 0) {
       saveWorkoutImportUndoBatch({
         format: parsed.format,
         added,
-        previousHistory: existing,
+        addedIds,
       });
     }
     const next: PersistedWorkoutState = {

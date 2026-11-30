@@ -10,6 +10,7 @@ import {
   undoLastWorkoutImport,
 } from '@/lib/workout/workoutImportUndo';
 import { importWorkoutCsvText } from '@/lib/workout/importCsvRestore';
+import type { CompletedWorkoutLog } from '@/types';
 
 const fixture = (name: string) =>
   readFileSync(path.join(import.meta.dirname, 'fixtures', name), 'utf8');
@@ -24,7 +25,7 @@ function installStorage(): () => void {
     getItem: (k: string) => (map.has(k) ? (map.get(k) as string) : null),
     setItem: (k: string, v: string) => void map.set(k, v),
     removeItem: (k: string) => void map.delete(k),
-    clear: () => map.clear(),
+    clear: () => void map.clear(),
     key: (i: number) => [...map.keys()][i] ?? null,
     get length() {
       return map.size;
@@ -36,11 +37,15 @@ function installStorage(): () => void {
   };
 }
 
-function historyLen(): number {
+function readHistory(): CompletedWorkoutLog[] {
   const raw = readRaw(WORKOUT_STORE_KEY);
-  if (!raw) return 0;
-  const parsed = JSON.parse(raw) as { state?: { workoutHistory?: unknown[] } };
-  return parsed.state?.workoutHistory?.length ?? 0;
+  if (!raw) return [];
+  const parsed = JSON.parse(raw) as { state?: { workoutHistory?: CompletedWorkoutLog[] } };
+  return parsed.state?.workoutHistory ?? [];
+}
+
+function writeHistory(history: CompletedWorkoutLog[]): void {
+  writeRaw(WORKOUT_STORE_KEY, JSON.stringify({ version: 0, state: { workoutHistory: history } }));
 }
 
 let uninstall: () => void;
@@ -48,7 +53,7 @@ let uninstall: () => void;
 beforeEach(() => {
   uninstall = installStorage();
   resetStorage();
-  writeRaw(WORKOUT_STORE_KEY, JSON.stringify({ version: 0, state: { workoutHistory: [] } }));
+  writeHistory([]);
 });
 
 afterEach(() => {
@@ -57,16 +62,41 @@ afterEach(() => {
 });
 
 describe('workoutImportUndo', () => {
-  it('undo restores history from before the last import', () => {
+  it('undo removes only imported workouts from the last batch', () => {
     assert.equal(importWorkoutCsvText(STRONG_ONE).added, 1);
-    assert.equal(historyLen(), 1);
+    assert.equal(readHistory().length, 1);
     assert.ok(peekWorkoutImportUndoBatch());
 
     const undone = undoLastWorkoutImport();
     assert.equal(undone.ok, true);
-    if (!undone.ok) return;
-    assert.equal(historyLen(), 0);
+    assert.equal(readHistory().length, 0);
     assert.equal(peekWorkoutImportUndoBatch(), null);
+  });
+
+  it('workout logged after import survives undo', () => {
+    const importResult = importWorkoutCsvText(STRONG_ONE);
+    assert.equal(importResult.added, 1);
+    const batch = peekWorkoutImportUndoBatch();
+    assert.ok(batch);
+    const importedIds = new Set(batch!.addedIds);
+
+    const afterImport = readHistory();
+    const loggedAfter: CompletedWorkoutLog = {
+      ...afterImport[0],
+      id: 'post-import-log-1',
+      workoutName: 'Logged after import',
+      completedAt: new Date().toISOString(),
+    };
+    writeHistory([loggedAfter, ...afterImport]);
+
+    const undone = undoLastWorkoutImport();
+    assert.equal(undone.ok, true);
+    const remaining = readHistory();
+    assert.equal(remaining.length, 1);
+    assert.equal(remaining[0].id, 'post-import-log-1');
+    for (const id of importedIds) {
+      assert.ok(!remaining.some((w) => w.id === id));
+    }
   });
 
   it('re-import with added=0 keeps the prior undo batch', () => {
@@ -76,17 +106,17 @@ describe('workoutImportUndo', () => {
     assert.ok(peekWorkoutImportUndoBatch());
     const undone = undoLastWorkoutImport();
     assert.equal(undone.ok, true);
-    assert.equal(historyLen(), 0);
+    assert.equal(readHistory().length, 0);
   });
 
   it('manual batch save is readable', () => {
     saveWorkoutImportUndoBatch({
       format: 'set-table-b',
       added: 2,
-      previousHistory: [],
+      addedIds: ['a', 'b'],
     });
     const batch = peekWorkoutImportUndoBatch();
     assert.ok(batch);
-    assert.equal(batch?.added, 2);
+    assert.deepEqual(batch?.addedIds, ['a', 'b']);
   });
 });

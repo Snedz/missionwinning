@@ -908,7 +908,7 @@ export function parseWorkoutCsv(
 export function mergeImportedLogs(
   existing: CompletedWorkoutLog[],
   imported: CompletedWorkoutLog[]
-): { merged: CompletedWorkoutLog[]; added: number; duplicates: number } {
+): { merged: CompletedWorkoutLog[]; added: number; duplicates: number; addedIds: string[] } {
   const keyOf = (log: CompletedWorkoutLog) => {
     const minute = log.completedAt.slice(0, 16);
     const setCount = log.exercises.reduce((n, e) => n + e.sets.length, 0);
@@ -930,5 +930,5 @@ export function mergeImportedLogs(
   const merged = [...fresh, ...existing].sort((a, b) =>
     compareKeys(b.completedAt, a.completedAt)
   );
-  return { merged, added: fresh.length, duplicates };
+  return { merged, added: fresh.length, duplicates, addedIds: fresh.map((log) => log.id) };
 }

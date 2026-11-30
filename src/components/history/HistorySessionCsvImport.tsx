@@ -71,7 +71,7 @@ export function HistorySessionCsvImport({ history, onApply, onCancel }: Props) {
     saveWorkoutImportUndoBatch({
       format: persistFormat(parsed.format),
       added: decision.added,
-      previousHistory: history,
+      addedIds: decision.addedIds,
     });
     onApply(decision.next);
   }

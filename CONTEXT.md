@@ -16,7 +16,7 @@ One screen of truth for any AI tool or human joining cold. Read this, then [AGEN
 
 ---
 
-## Now (2026-11-30 · web `2026.07-unified.1209` · Android `1.24.1`)
+## Now (2026-11-30 · web `2026.07-unified.1210` · Android `1.24.1`)
 > The ONLY "where we are" block in the repo — [ORCHESTRATION.md](ORCHESTRATION.md) points here.
 >
 > **Budget: ≤25 bullets.** Enforced by `src/lib/contextBudget.test.ts`. When over,
@@ -44,7 +44,7 @@ One screen of truth for any AI tool or human joining cold. Read this, then [AGEN
 > | gitleaks | **green — and scanning for the first time.** It had never scanned anything: on a `pull_request` event the action lists the PR's commits, the job declared no `permissions:` block, and it 403'd (`pull_requests=read`) before opening a file. Fixed by a `permissions:` block (`.224` carrying `.255`). It scans **only the PR's own commits**, so commit `8ea3527a`'s real Solana treasury address — scrubbed from the working file, still in history — is out of its scope. That finding stands, deliberately not allowlisted; it was never what made this check red. |
 > | Privacy / security program | **Landed `.778`** — [docs/security/PROGRAM_STATUS.md](docs/security/PROGRAM_STATUS.md). Invite-bound gate, health-bucket, DSAR, territory fail-closed. OTP-without-click can leave a ghost user. Not a cert. |
 
-- **`.1209`:** (`2026.07-unified.1209`) **Strong & Hevy CSV import wedge** — client-side preview (source, date range, catalog match counts), one-tap drop on Account/History, **undo last workout import** (not Hevy measurements); Strong extended header (notes, seconds). Merged on top of `.1207`/`.1208` on `master`. PRIVATE_MODE stays.
+- **`.1210`:** (`2026.07-unified.1210`) **CSV import undo — addedIds only** — workout-import undo stores `addedIds` + metadata (not a full `workoutHistory` snapshot); undo filters the **current** history so logs after import survive and `localStorage` stays small. Strong/Hevy preview wedge unchanged (`.1209`). PRIVATE_MODE stays.
 - **`.1208`:** (`2026.07-unified.1208`) **Mid-session Coach load swap** — prescribed Train recalculates remaining open-set reps from frozen snapshot + `estimate1rm` when weight changes; inline cue on `ActiveExerciseCard` set table (and compact LogConsole); offline, no account, no LLM. Completed sets untouched. PRIVATE_MODE stays.
 - **`.1207`:** (`2026.07-unified.1207`) **Plateau-tip 1-tap exercise swap** — stalled lifts get one primary button to swap to an equipment-legal equivalent across open Coach sessions (`plateauSwap.ts`); history untouched; undo on the plan ledger. Surfaces on Coach rationale, adapt banner, Today, and session debrief. PRIVATE_MODE stays.
 - **`.1206`:** (`2026.07-unified.1206`) **Oldest status and log entries rotated** — `.1138` Now bullet and `.1185` LOG entry moved to `docs/archive/` (#1129's rotation). Split 4 of 5 (concern 5) from #1129. PRIVATE_MODE stays.
