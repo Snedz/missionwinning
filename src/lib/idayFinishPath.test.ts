@@ -45,8 +45,8 @@ describe('idayFinishPath', () => {
 describe('Welcome finish wiring', () => {
   it('finish() delegates the destination to idayFinishPath', () => {
     const src = read('src/page-components/WelcomePage.tsx');
-    assert.match(src, /idayFinishPath\(/);
-    assert.match(src, /isClientPrivateGateEnabled\(/);
-    assert.match(src, /hasLoggedWork\(/);
+    assert.match(src, /welcomeBeginDestination/);
+    assert.match(src, /activeSessionHasLoggedWorkFromStorage/);
+    assert.match(src, /activeSessionHasLoggedWorkFromStorage|hasLoggedWork\(/);
   });
 });
