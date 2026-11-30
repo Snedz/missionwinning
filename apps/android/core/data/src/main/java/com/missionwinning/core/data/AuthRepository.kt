@@ -40,6 +40,8 @@ class AuthRepository(
 
     fun accessTokenOrNull(): String? = tokenRef.get()
 
+    internal suspend fun hasStoredSession(): Boolean = tokenStore.load() != null
+
     suspend fun coachAccountWeek(userId: String, deviceTimezone: String) =
         ensureFreshAccessToken()?.let { token ->
             val session = tokenStore.load()
