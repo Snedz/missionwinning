@@ -110,11 +110,11 @@ class MobileApiClient(
             }
         }
 
-    suspend fun pullWorkouts(since: String, limit: Int = 100): Result<SyncPullResponseDto> =
+    suspend fun pullWorkouts(since: String, limit: Int = 100, accessToken: String? = null): Result<SyncPullResponseDto> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val q = java.net.URLEncoder.encode(since, Charsets.UTF_8.name())
-                val req = requestBuilder("/api/mobile/sync/workouts?since=$q&limit=$limit")
+                val req = requestBuilder("/api/mobile/sync/workouts?since=$q&limit=$limit", accessToken)
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -138,11 +138,11 @@ class MobileApiClient(
             }
         }
 
-    suspend fun pullRoutines(since: String, limit: Int = 100): Result<SyncRoutinePullResponseDto> =
+    suspend fun pullRoutines(since: String, limit: Int = 100, accessToken: String? = null): Result<SyncRoutinePullResponseDto> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val q = java.net.URLEncoder.encode(since, Charsets.UTF_8.name())
-                val req = requestBuilder("/api/mobile/sync/routines?since=$q&limit=$limit")
+                val req = requestBuilder("/api/mobile/sync/routines?since=$q&limit=$limit", accessToken)
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -166,11 +166,11 @@ class MobileApiClient(
             }
         }
 
-    suspend fun pullCustoms(since: String, limit: Int = 100): Result<SyncCustomPullResponseDto> =
+    suspend fun pullCustoms(since: String, limit: Int = 100, accessToken: String? = null): Result<SyncCustomPullResponseDto> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val q = java.net.URLEncoder.encode(since, Charsets.UTF_8.name())
-                val req = requestBuilder("/api/mobile/sync/customs?since=$q&limit=$limit")
+                val req = requestBuilder("/api/mobile/sync/customs?since=$q&limit=$limit", accessToken)
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -298,9 +298,9 @@ class MobileApiClient(
         }
     }
 
-    private fun requestBuilder(path: String): Request.Builder {
+    private fun requestBuilder(path: String, accessToken: String? = null): Request.Builder {
         val b = Request.Builder().url(baseUrl.trimEnd('/') + path)
-        val token = tokenProvider()?.takeIf { it.isNotBlank() }
+        val token = (accessToken ?: tokenProvider())?.takeIf { it.isNotBlank() }
         if (token != null) {
             b.header("Authorization", "Bearer $token")
         }
