@@ -159,7 +159,7 @@ export function ProfileImportCard() {
                   duplicates: result.duplicates ?? 0,
                 }),
       });
-      setUndoVisible(true);
+      setUndoVisible(peekWorkoutImportUndoBatch() != null);
       reloadAfterRestore();
     } finally {
       setBusy(false);
