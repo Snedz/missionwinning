@@ -117,4 +117,27 @@ class SyncAccountTest {
             assertEquals(listOf("alice-workout"), repo.recentWorkouts().map { it.id })
         }
     }
+
+    @Test fun signOutDuringPullLeavesFirstPageAvailableOnNextSignIn() = runBlocking {
+        SyncFixture().use { f ->
+            var interrupt = true
+            f.response = { account, method, url, _ ->
+                if (account == "alice" && method == "GET" && url.startsWith("/api/mobile/sync/workouts?")) {
+                    if (interrupt) {
+                        interrupt = false
+                        runBlocking { f.auth.signOut() }
+                    }
+                    """{"items":[{"clientId":"first","workoutName":"First","completedAt":"2026-05-09T00:00:00Z","updatedAt":"2026-05-09T00:00:00Z","durationSeconds":1,"setCount":0,"totalVolume":0}]}"""
+                } else "{}"
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val requests = f.paths("alice", "GET").filter { it.startsWith("/api/mobile/sync/workouts?") }
+            assertEquals(2, requests.size)
+            assertEquals(requests[0], requests[1])
+            assertEquals("first", f.db.dao().allWorkouts().single().id)
+        }
+    }
 }

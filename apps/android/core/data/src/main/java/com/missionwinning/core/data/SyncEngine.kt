@@ -389,20 +389,18 @@ class SyncEngine(
         // Phase 12: more pages for large histories (5000 workouts @ 100/page)
         while (guard++ < 50) {
             val page = client.pullWorkouts(since = cursor, limit = 100, accessToken = session.accessToken).getOrElse { return }
-            if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return
-            lastWorkoutPages++
-            if (page.items.isEmpty()) break
-            for (item in page.items) {
-                mergeRemote(item, session.userId)
-            }
             val next = page.nextCursor
-            if (next.isNullOrBlank() || next == cursor) {
-                page.items.lastOrNull()?.updatedAt?.let { cursor = it }
+            val finished = next.isNullOrBlank() || next == cursor
+            val committed = db.withTransaction {
+                if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction false
+                lastWorkoutPages++
+                if (page.items.isEmpty()) return@withTransaction false
+                for (item in page.items) mergeRemote(item, session.userId)
+                cursor = if (finished) page.items.last().updatedAt ?: cursor else checkNotNull(next)
                 dao.setPref(PrefEntity(cursorKey, cursor))
-                break
+                true
             }
-            cursor = next
-            dao.setPref(PrefEntity(cursorKey, cursor))
+            if (!committed || finished) break
         }
     }
 
