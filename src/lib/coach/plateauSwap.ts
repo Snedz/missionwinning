@@ -30,6 +30,21 @@ function sharesPrimaryMuscle(a: Exercise, b: Exercise): boolean {
   return b.muscleGroups.includes(pa as Exercise['muscleGroups'][number]);
 }
 
+const localeSort = (a: string, b: string) => a.localeCompare(b, 'en');
+
+function isPlateauSwapCompatible(from: Exercise, to: Exercise): boolean {
+  const fromCardio = from.muscleGroups.includes('Cardio');
+  const toCardio = to.muscleGroups.includes('Cardio');
+  if (fromCardio !== toCardio) return false;
+  const fromDuration = from.logType === 'duration';
+  const toDuration = to.logType === 'duration';
+  if (fromDuration !== toDuration) return false;
+  const fromTags = new Set(from.tags ?? ['strength']);
+  const toTags = to.tags ?? ['strength'];
+  if (!toTags.some((t) => fromTags.has(t))) return false;
+  return true;
+}
+
 function collectAlternativeIds(exerciseId: string, current?: Exercise): string[] {
   const ids = new Set<string>();
   for (const id of current?.alternatives ?? []) ids.add(id);
@@ -54,6 +69,7 @@ export function listPlateauSwapCandidates(
   const add = (ex: Exercise | undefined) => {
     if (!ex || ex.id === exerciseId || seen.has(ex.id)) return;
     if (!equipmentMatches(ex, profile, kit)) return;
+    if (!isPlateauSwapCompatible(current, ex)) return;
     seen.add(ex.id);
     ranked.push(ex);
   };
@@ -67,12 +83,13 @@ export function listPlateauSwapCandidates(
       (e) =>
         e.id !== exerciseId &&
         equipmentMatches(e, profile, kit) &&
-        sharesPrimaryMuscle(current, e)
+        sharesPrimaryMuscle(current, e) &&
+        isPlateauSwapCompatible(current, e)
     );
-    return rankSwapCandidates(pool, current, (a, b) => a.localeCompare(b)).slice(0, 3);
+    return rankSwapCandidates(pool, current, localeSort).slice(0, 3);
   }
 
-  return rankSwapCandidates(ranked, current, (a, b) => a.localeCompare(b));
+  return rankSwapCandidates(ranked, current, localeSort);
 }
 
 export function pickPlateauSwapPrimary(
@@ -100,6 +117,28 @@ function exerciseIsPlateaued(
 ): boolean {
   if (whyKey === 'coachWhyPlateauDeload') return true;
   return stallSignal(history, exerciseId).kind === 'plateaued';
+}
+
+/** True when an open session still programs this lift with a plateau why/signal (swap offer). */
+export function openSessionOffersPlateauSwap(
+  plan: CoachPlan,
+  history: CompletedWorkoutLog[],
+  exerciseId: string
+): boolean {
+  return plan.sessions.some(
+    (s) =>
+      s.status !== 'done' &&
+      s.exercises.some(
+        (ex) =>
+          ex.exerciseId === exerciseId &&
+          exerciseIsPlateaued(ex.exerciseId, ex.whyKey, history)
+      )
+  );
+}
+
+export function plateauSwapAnchorExerciseId(plan: CoachPlan): string | null {
+  const last = plan.plateauSwapLedger?.[plan.plateauSwapLedger.length - 1];
+  return last?.fromExerciseId ?? null;
 }
 
 export function plateauedExercisesInPlan(
@@ -179,8 +218,12 @@ export function applyPlateauSwapInPlan(
   }
 
   let touched = false;
+  const restores: PlateauSwapLedgerEntry['restores'] = [];
   const sessions = plan.sessions.map((s) => {
     if (s.status === 'done' || !sessionUsesExercise(s, fromExerciseId)) return s;
+    if (s.exercises.some((e) => e.exerciseId === toExerciseId)) return s;
+    const exercisesBefore = s.exercises.map((e) => ({ ...e }));
+    restores.push({ sessionId: s.id, exercisesBefore });
     touched = true;
     return {
       ...s,
@@ -196,7 +239,7 @@ export function applyPlateauSwapInPlan(
 
   const ledger: PlateauSwapLedgerEntry[] = [
     ...(plan.plateauSwapLedger ?? []),
-    { fromExerciseId, toExerciseId, appliedAt: nowIso },
+    { fromExerciseId, toExerciseId, appliedAt: nowIso, restores },
   ];
 
   return {
@@ -207,22 +250,21 @@ export function applyPlateauSwapInPlan(
   };
 }
 
-/** Undo the most recent plateau swap on this week’s plan (non-done sessions only). */
-export function undoLastPlateauSwapInPlan(plan: CoachPlan, ctx: CoachContext): CoachPlan | null {
+/** Undo the most recent plateau swap on sessions captured in the ledger restore rows. */
+export function undoLastPlateauSwapInPlan(plan: CoachPlan, _ctx: CoachContext): CoachPlan | null {
   const last = plan.plateauSwapLedger?.[plan.plateauSwapLedger.length - 1];
-  if (!last) return null;
+  if (!last?.restores?.length) return null;
 
   let touched = false;
+  const restoreBySession = new Map(last.restores.map((r) => [r.sessionId, r]));
   const sessions = plan.sessions.map((s) => {
-    if (s.status === 'done' || !sessionUsesExercise(s, last.toExerciseId)) return s;
+    const restore = restoreBySession.get(s.id);
+    if (!restore || s.status === 'done') return s;
+    if (!s.exercises.some((e) => e.exerciseId === last.toExerciseId)) return s;
     touched = true;
     return {
       ...s,
-      exercises: s.exercises.map((ex) =>
-        ex.exerciseId === last.toExerciseId
-          ? materializeSwappedExercise(ex, last.fromExerciseId, ctx)
-          : ex
-      ),
+      exercises: restore.exercisesBefore.map((e) => ({ ...e })),
     };
   });
 
@@ -238,8 +280,10 @@ export function undoLastPlateauSwapInPlan(plan: CoachPlan, ctx: CoachContext): C
 
 export function canUndoPlateauSwap(plan: CoachPlan): boolean {
   const last = plan.plateauSwapLedger?.[plan.plateauSwapLedger.length - 1];
-  if (!last) return false;
-  return plan.sessions.some(
-    (s) => s.status !== 'done' && s.exercises.some((e) => e.exerciseId === last.toExerciseId)
-  );
+  if (!last?.restores?.length) return false;
+  return last.restores.some((r) => {
+    const s = plan.sessions.find((x) => x.id === r.sessionId);
+    if (!s || s.status === 'done') return false;
+    return s.exercises.some((e) => e.exerciseId === last.toExerciseId);
+  });
 }

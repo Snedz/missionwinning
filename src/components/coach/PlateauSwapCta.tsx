@@ -10,7 +10,9 @@ import { getExerciseById } from '@/data/exercises';
 import {
   canUndoPlateauSwap,
   listPlateauSwapCandidates,
+  openSessionOffersPlateauSwap,
   pickPlateauSwapPrimary,
+  plateauSwapAnchorExerciseId,
 } from '@/lib/coach/plateauSwap';
 import type { CoachContext, CoachPlan } from '@/lib/coach/types';
 import { track } from '@/lib/analytics';
@@ -18,7 +20,7 @@ import { track } from '@/lib/analytics';
 type Props = {
   plan: CoachPlan;
   ctx: CoachContext;
-  exerciseId: string;
+  exerciseId?: string;
   compact?: boolean;
   onApply: (fromExerciseId: string, toExerciseId: string) => boolean;
   onUndo?: () => boolean;
@@ -27,30 +29,33 @@ type Props = {
 export function PlateauSwapCta({ plan, ctx, exerciseId, compact, onApply, onUndo }: Props) {
   const { t } = useTranslation();
 
-  const primary = useMemo(
-    () => pickPlateauSwapPrimary(exerciseId, plan.equipmentProfile, ctx.homeGymKit),
-    [exerciseId, plan.equipmentProfile, ctx.homeGymKit]
-  );
+  const anchorId = exerciseId ?? plateauSwapAnchorExerciseId(plan) ?? '';
+  const history = ctx.history;
+
+  const primary = useMemo(() => {
+    if (!anchorId || !openSessionOffersPlateauSwap(plan, history, anchorId)) return null;
+    return pickPlateauSwapPrimary(anchorId, plan.equipmentProfile, ctx.homeGymKit);
+  }, [anchorId, plan, history, ctx.homeGymKit]);
 
   const undoable = canUndoPlateauSwap(plan);
   const fromName =
-    getExerciseById(exerciseId)?.name ?? exerciseId.replace(/-/g, ' ');
+    getExerciseById(anchorId)?.name ?? anchorId.replace(/-/g, ' ');
 
   if (!primary && !undoable) return null;
 
   const apply = () => {
-    if (!primary) return;
+    if (!primary || !anchorId) return;
     if (
-      !listPlateauSwapCandidates(exerciseId, plan.equipmentProfile, ctx.homeGymKit).some(
+      !listPlateauSwapCandidates(anchorId, plan.equipmentProfile, ctx.homeGymKit).some(
         (e) => e.id === primary.id
       )
     ) {
       return;
     }
-    const ok = onApply(exerciseId, primary.id);
+    const ok = onApply(anchorId, primary.id);
     if (ok) {
       track('coach_plateau_swap_applied', {
-        from: exerciseId,
+        from: anchorId,
         to: primary.id,
         compact: !!compact,
       });
@@ -60,7 +65,7 @@ export function PlateauSwapCta({ plan, ctx, exerciseId, compact, onApply, onUndo
   const undo = () => {
     if (!onUndo) return;
     const ok = onUndo();
-    if (ok) track('coach_plateau_swap_undo', { from: exerciseId });
+    if (ok) track('coach_plateau_swap_undo', { from: anchorId });
   };
 
   return (
@@ -71,7 +76,7 @@ export function PlateauSwapCta({ plan, ctx, exerciseId, compact, onApply, onUndo
       {primary ? (
         <button
           type="button"
-          className="house-btn house-btn-primary min-h-[44px] w-full tap-target"
+          className="house-btn house-btn-ghost min-h-[44px] w-full tap-target"
           onClick={apply}
         >
           {t('coachPlateauSwapOneTap', {
@@ -85,6 +90,7 @@ export function PlateauSwapCta({ plan, ctx, exerciseId, compact, onApply, onUndo
         <button
           type="button"
           className="house-btn house-btn-ghost min-h-[44px] w-full tap-target"
+          data-testid="plateau-swap-undo"
           onClick={undo}
         >
           {t('coachPlateauSwapUndo', { defaultValue: 'Undo last swap' })}

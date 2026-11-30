@@ -5,6 +5,7 @@
  */
 
 import { PlateauSwapCta } from '@/components/coach/PlateauSwapCta';
+import { canUndoPlateauSwap } from '@/lib/coach/plateauSwap';
 import { PlanExerciseLine } from '@/components/coach/PlanExerciseLine';
 import { useStartCoachSession } from '@/hooks/useStartCoachSession';
 import { useTrainCta } from '@/hooks/useSafetyTrainDecision';
@@ -76,6 +77,14 @@ export function PlanSessionCard({
     sessionRationale?.kind === 'session-plateau'
       ? session.exercises.find((ex) => ex.whyKey === 'coachWhyPlateauDeload')?.exerciseId
       : undefined;
+  const lastSwap = plan?.plateauSwapLedger?.[plan.plateauSwapLedger.length - 1];
+  const sessionShowsSwapUndo =
+    !!lastSwap &&
+    session.exercises.some((e) => e.exerciseId === lastSwap.toExerciseId) &&
+    canUndoPlateauSwap(plan!);
+  const showPlateauSwapCta =
+    (plateauExerciseId || sessionShowsSwapUndo) && plan && coachCtx && onPlateauSwap;
+  const plateauCtaExerciseId = plateauExerciseId ?? lastSwap?.fromExerciseId;
 
   const start = () => {
     if (!cta.startsWorkout) {
@@ -208,11 +217,11 @@ export function PlanSessionCard({
           )}
         </div>
       ) : null}
-      {plateauExerciseId && plan && coachCtx && onPlateauSwap ? (
+      {showPlateauSwapCta ? (
         <PlateauSwapCta
           plan={plan}
           ctx={coachCtx}
-          exerciseId={plateauExerciseId}
+          exerciseId={plateauCtaExerciseId}
           onApply={(from, to) => onPlateauSwap(from, to)}
           onUndo={onPlateauUndo}
         />

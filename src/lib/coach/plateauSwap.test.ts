@@ -99,6 +99,8 @@ describe('listPlateauSwapCandidates', () => {
     const pick = pickPlateauSwapPrimary('leg-press', 'bodyweight');
     assert.ok(pick);
     assert.ok(pick.muscleGroups.includes('Legs'));
+    assert.equal(pick.muscleGroups.includes('Cardio'), false);
+    assert.notEqual(pick.logType, 'duration');
   });
 });
 
@@ -140,6 +142,56 @@ describe('applyPlateauSwapInPlan', () => {
     assert.ok(restored);
     assert.equal(restored!.sessions[0]!.exercises[0]!.exerciseId, 'bench-press');
     assert.equal(canUndoPlateauSwap(restored!), false);
+  });
+
+  it('undo restores saved prescriptions instead of recomputing targets', () => {
+    const primary = pickPlateauSwapPrimary('bench-press', 'full-gym')!;
+    const stamped = { exerciseId: 'bench-press', sets: 4, reps: 6, weight: 92.5, whyKey: 'coachWhyPlateauDeload' as const };
+    const plan = basePlan([session('mon', 'planned', [stamped])]);
+    const swapped = applyPlateauSwapInPlan(plan, ctx(), 'bench-press', primary.id)!;
+    assert.notEqual(swapped.sessions[0]!.exercises[0]!.weight, 92.5);
+    const restored = undoLastPlateauSwapInPlan(swapped, ctx())!;
+    assert.equal(restored.sessions[0]!.exercises[0]!.weight, 92.5);
+    assert.equal(restored.sessions[0]!.exercises[0]!.reps, 6);
+    assert.equal(restored.sessions[0]!.exercises[0]!.whyKey, 'coachWhyPlateauDeload');
+  });
+
+  it('skips open sessions that already program the swap target', () => {
+    const primary = pickPlateauSwapPrimary('bench-press', 'full-gym')!;
+    const plan = basePlan([
+      session('keep', 'planned', [
+        planEx('bench-press'),
+        { exerciseId: primary.id, sets: 3, reps: 10, weight: 40, whyKey: 'coachWhyHold' },
+      ]),
+    ]);
+    assert.equal(applyPlateauSwapInPlan(plan, ctx(), 'bench-press', primary.id), null);
+  });
+
+  it('undo only touches sessions captured in the ledger restore', () => {
+    const primary = pickPlateauSwapPrimary('bench-press', 'full-gym')!;
+    const native = { exerciseId: primary.id, sets: 3, reps: 10, weight: 40, whyKey: 'coachWhyHold' as const };
+    const plan = basePlan([
+      session('swap', 'planned', [planEx('bench-press')]),
+      session('native', 'planned', [native]),
+    ]);
+    const swapped = applyPlateauSwapInPlan(plan, ctx(), 'bench-press', primary.id)!;
+    assert.deepEqual(swapped.sessions[1]!.exercises[0], native);
+    const restored = undoLastPlateauSwapInPlan(swapped, ctx())!;
+    assert.deepEqual(restored.sessions[1]!.exercises[0], native);
+    assert.equal(restored.sessions[0]!.exercises[0]!.exerciseId, 'bench-press');
+  });
+
+  it('undo stays available after apply even when plateau why keys clear', () => {
+    const primary = pickPlateauSwapPrimary('bench-press', 'full-gym')!;
+    const plan = basePlan([session('mon', 'planned', [planEx('bench-press')])]);
+    const swapped = applyPlateauSwapInPlan(plan, ctx(), 'bench-press', primary.id)!;
+    assert.equal(
+      swapped.sessions.some((s) =>
+        s.exercises.some((e) => e.whyKey === 'coachWhyPlateauDeload')
+      ),
+      false
+    );
+    assert.equal(canUndoPlateauSwap(swapped), true);
   });
 });
 

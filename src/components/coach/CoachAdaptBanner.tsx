@@ -28,7 +28,7 @@ import {
   type WeekRationaleHints,
 } from '@/lib/coach/weekRationale';
 import { PlateauSwapCta } from '@/components/coach/PlateauSwapCta';
-import { primaryPlateauSwapOffer } from '@/lib/coach/plateauSwap';
+import { canUndoPlateauSwap, primaryPlateauSwapOffer } from '@/lib/coach/plateauSwap';
 import type { CoachContext } from '@/lib/coach/types';
 import type { CompletedWorkoutLog } from '@/types';
 import { useStartCoachSession } from '@/hooks/useStartCoachSession';
@@ -148,8 +148,15 @@ export function CoachAdaptBanner({
   const adaptSignal = hasCoachAdaptationSignal(plan);
   const plateauOffer =
     rationale?.kind === 'progression-plateau' && coachCtx
-      ? primaryPlateauSwapOffer(plan, workoutHistory, coachCtx.homeGymKit)
+      ? primaryPlateauSwapOffer(plan, workoutHistory ?? [], coachCtx.homeGymKit)
       : null;
+  const lastSwapAnchor = plan.plateauSwapLedger?.[plan.plateauSwapLedger.length - 1];
+  const showPlateauSwapCta =
+    coachCtx &&
+    onPlateauSwap &&
+    (plateauOffer || canUndoPlateauSwap(plan));
+  const plateauCtaExerciseId =
+    plateauOffer?.fromExerciseId ?? lastSwapAnchor?.fromExerciseId;
 
   return (
     <div
@@ -230,11 +237,11 @@ export function CoachAdaptBanner({
         </div>
       ) : null}
 
-      {plateauOffer && coachCtx && onPlateauSwap ? (
+      {showPlateauSwapCta ? (
         <PlateauSwapCta
           plan={plan}
           ctx={coachCtx}
-          exerciseId={plateauOffer.fromExerciseId}
+          exerciseId={plateauCtaExerciseId}
           compact={compact}
           onApply={(from, to) => onPlateauSwap(from, to)}
           onUndo={onPlateauUndo}

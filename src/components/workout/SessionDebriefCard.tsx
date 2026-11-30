@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Volume2, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PlateauSwapCta } from '@/components/coach/PlateauSwapCta';
+import { canUndoPlateauSwap } from '@/lib/coach/plateauSwap';
 import { WindDownOptIn } from '@/components/workout/WindDownOptIn';
 import { useCoachPlan } from '@/hooks/useCoachPlan';
 import type { Debrief } from '@/lib/coach/debrief';
@@ -143,11 +144,14 @@ export function SessionDebriefCard({ debrief, fragments }: Props) {
         ))}
       </ul>
 
-      {debrief.plateauOffer && plan && ctx ? (
+      {(debrief.plateauOffer || (plan && canUndoPlateauSwap(plan))) && plan && ctx ? (
         <PlateauSwapCta
           plan={plan}
           ctx={ctx}
-          exerciseId={debrief.plateauOffer.exerciseId}
+          exerciseId={
+            debrief.plateauOffer?.exerciseId ??
+            plan.plateauSwapLedger?.[plan.plateauSwapLedger.length - 1]?.fromExerciseId
+          }
           onApply={(from, to) => !!applyPlateauSwap(from, to)}
           onUndo={() => !!undoPlateauSwap()}
         />
