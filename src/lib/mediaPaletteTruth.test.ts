@@ -73,9 +73,9 @@ function prose(src: string): string {
   return LEGACY_ASSET_IDS.reduce((acc, id) => acc.split(id).join(''), src.toLowerCase());
 }
 
-/** `--name: H S% L%` in `src/index.css`, resolved to lowercase hex. */
+/** Default light `--name: H S% L%` tokens in `src/index.css`, resolved to lowercase hex. */
 function tokenHexes(): Map<string, string> {
-  const css = read('src/index.css');
+  const css = read('src/index.css').match(/:root\s*\{([^}]+)\}/)?.[1] ?? '';
   const out = new Map<string, string>();
   for (const m of css.matchAll(/--([a-z0-9-]+):\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/g)) {
     const [h, s, l] = [Number(m[2]), Number(m[3]) / 100, Number(m[4]) / 100];

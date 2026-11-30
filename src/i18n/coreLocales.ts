@@ -22,6 +22,10 @@ type CoreStrings = {
   simpleMode: string;
   proMode: string;
   appMode: string;
+  appearanceTheme: string;
+  appearanceSystem: string;
+  appearanceLight: string;
+  appearanceDark: string;
   commissionedLabel: string;
   commissionedTitle: string;
   commissionedBody: string;
@@ -101,6 +105,10 @@ const en: CoreStrings = {
   simpleMode: 'Simple',
   proMode: 'Pro',
   appMode: 'App mode',
+  appearanceTheme: 'Appearance',
+  appearanceSystem: 'System',
+  appearanceLight: 'Light',
+  appearanceDark: 'Dark',
   commissionedLabel: 'Commissioned',
   commissionedTitle: 'You are ready for daily duty',
   commissionedBody:
@@ -183,6 +191,10 @@ const de: CoreStrings = {
   simpleMode: 'Einfach',
   proMode: 'Profi',
   appMode: 'App-Modus',
+  appearanceTheme: 'Darstellung',
+  appearanceSystem: 'System',
+  appearanceLight: 'Hell',
+  appearanceDark: 'Dunkel',
   commissionedLabel: 'Einsatzbereit',
   commissionedTitle: 'Du bist bereit für den Alltag',
   commissionedBody:
@@ -230,6 +242,10 @@ const it: CoreStrings = {
   simpleMode: 'Semplice',
   proMode: 'Pro',
   appMode: 'Modalità app',
+  appearanceTheme: 'Aspetto',
+  appearanceSystem: 'Sistema',
+  appearanceLight: 'Chiaro',
+  appearanceDark: 'Scuro',
   commissionedLabel: 'Operativo',
   commissionedTitle: 'Sei pronto per la routine quotidiana',
   commissionedBody:
@@ -277,6 +293,10 @@ const ko: CoreStrings = {
   simpleMode: '간단',
   proMode: '전문',
   appMode: '앱 모드',
+  appearanceTheme: '화면 테마',
+  appearanceSystem: '시스템',
+  appearanceLight: '라이트',
+  appearanceDark: '다크',
   commissionedLabel: '임명 완료',
   commissionedTitle: '매일 실천할 준비가 되었습니다',
   commissionedBody:
@@ -322,6 +342,10 @@ const es: CoreStrings = {
   simpleMode: 'Simple',
   proMode: 'Pro',
   appMode: 'Modo de app',
+  appearanceTheme: 'Apariencia',
+  appearanceSystem: 'Sistema',
+  appearanceLight: 'Claro',
+  appearanceDark: 'Oscuro',
   commissionedTitle: 'Estás listo para el día a día',
   commissionedCta: 'Continuar a Hoy',
   welcomeBegin: 'Comenzar',
@@ -358,6 +382,10 @@ const pt: CoreStrings = {
   simpleMode: 'Simples',
   proMode: 'Pro',
   appMode: 'Modo do app',
+  appearanceTheme: 'Aparência',
+  appearanceSystem: 'Sistema',
+  appearanceLight: 'Claro',
+  appearanceDark: 'Escuro',
   commissionedTitle: 'Pronto para o dia a dia',
   commissionedCta: 'Continuar para Hoje',
   welcomeBegin: 'Começar',
@@ -393,6 +421,10 @@ const ru: CoreStrings = {
   simpleMode: 'Простой',
   proMode: 'Про',
   appMode: 'Режим приложения',
+  appearanceTheme: 'Оформление',
+  appearanceSystem: 'Система',
+  appearanceLight: 'Светлая',
+  appearanceDark: 'Тёмная',
   commissionedTitle: 'Вы готовы к ежедневной работе',
   commissionedCta: 'Перейти к Сегодня',
   welcomeBegin: 'Начать',
@@ -429,6 +461,10 @@ const ja: CoreStrings = {
   simpleMode: 'シンプル',
   proMode: 'プロ',
   appMode: 'アプリモード',
+  appearanceTheme: '外観',
+  appearanceSystem: 'システム',
+  appearanceLight: 'ライト',
+  appearanceDark: 'ダーク',
   commissionedLabel: '任命完了',
   commissionedTitle: '毎日の実践の準備ができました',
   commissionedBody:

@@ -212,6 +212,16 @@ const WWW_ONLY = (file) => file.startsWith('sites/www/');
  */
 const RULES = [
   {
+    id: 'dark-red-token',
+    scope: (file) => file === 'src/index.css',
+    pattern: /:root\[data-web-theme="dark"\]\s*\{([^}]+)\}/g,
+    ok: (block) => [...block.matchAll(/(--[\w-]+):\s*([\d.]+)\s+([\d.]+)%\s+[\d.]+%\s*;/g)]
+      .every(([, token, hue, saturation]) => Number(saturation) < 40 ||
+        (Number(hue) > 25 && Number(hue) < 345) ||
+        ['--primary', '--primary-fill', '--accent-poster'].includes(token)),
+    why: 'define dark reds in the three red roles; alias them from other tokens',
+  },
+  {
     id: 'off-palette-colour',
     /*
      * `#fff`/`#000` shorthand included: three- and six-digit both bypass tokens.
@@ -238,7 +248,7 @@ const RULES = [
      * after the paren is hardcoded, `oklch(var(--…))` is the correct spelling.
      */
     pattern: /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b|\b(?:rgba?|hsla?|oklch)\(\s*[0-9.]/g,
-    why: 'paper/ink/one-red comes from the tokens in src/index.css — use hsl(var(--…))',
+    why: 'paper/ink light and dark and the three red roles come from the tokens in src/index.css — use hsl(var(--…))',
   },
   {
     id: 'unstyled-chart-tooltip',

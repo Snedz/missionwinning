@@ -2,9 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+:where(:root[data-web-theme="dark"]) .bg-primary {
+  background-color: hsl(var(--primary-fill));
+}
+
+:where(:root[data-web-theme="dark"]) .hover\:bg-primary:hover {
+  background-color: hsl(var(--primary-fill-hover));
+}
+
+:where(:root[data-web-theme="dark"]) :is(.bg-accent-300, .bg-accent-400).text-accent-900 {
+  color: hsl(var(--background));
+}
+
 @layer base {
   /* Modernist tokens (rebrand 2026-07-25, DESIGN_ORCHESTRATION wave D5):
-     ink on paper, ONE red accent, radius 0, 2px rules, light-only.
+     ink on paper, ONE red accent, radius 0, 2px rules.
      Values from the design handoff token sheet; kept as HSL triplets for
      scripts/check-token-sync.mjs. */
   :root {
@@ -99,6 +111,85 @@
     --status-danger: 8 100% 34%;
     --status-ok: 158 90% 24%;
   }
+
+  :root[data-web-theme] {
+    --web-background: var(--background);
+    --web-foreground: var(--foreground);
+    --web-card: var(--card);
+    --web-card-foreground: var(--card-foreground);
+    --web-popover: var(--popover);
+    --web-popover-foreground: var(--popover-foreground);
+    --web-primary: var(--primary);
+    --web-primary-ink: var(--primary-foreground);
+    --web-primary-fill: var(--primary-fill);
+    --web-primary-fill-hover: var(--primary-fill-hover);
+    --web-accent-poster: var(--accent-poster);
+    --web-accent-tint: var(--accent-tint);
+    --web-secondary: var(--secondary);
+    --web-secondary-foreground: var(--secondary-foreground);
+    --web-muted: var(--muted);
+    --web-muted-foreground: var(--muted-foreground);
+    --web-accent: var(--accent);
+    --web-accent-foreground: var(--accent-foreground);
+    --web-border: var(--border);
+    --web-input: var(--input);
+    --web-surface-raised: var(--surface-raised);
+    --web-neutral-100: var(--neutral-100);
+    --web-neutral-200: var(--neutral-200);
+    --web-neutral-300: var(--neutral-300);
+    --web-neutral-900: var(--neutral-900);
+    --web-radius: var(--radius);
+  }
+
+  :root[data-web-theme="dark"] {
+    color-scheme: dark;
+    --background: 20 5% 12%;
+    --foreground: 0 4% 95%;
+    --card: 20 5% 16%;
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --primary: 8 87% 73%;
+    --primary-foreground: 0 0% 100%;
+    --primary-fill: 8 88% 43%;
+    --primary-fill-hover: var(--accent-poster);
+    --accent-poster: 8 85% 39%;
+    --accent-tint: 20 5% 19%;
+    --secondary: var(--card);
+    --secondary-foreground: var(--foreground);
+    --muted: var(--card);
+    --muted-foreground: 0 4% 77%;
+    --accent: var(--accent-tint);
+    --accent-foreground: var(--foreground);
+    --neutral-100: 20 5% 14%;
+    --neutral-200: 20 5% 20%;
+    --neutral-300: 20 4% 28%;
+    --neutral-400: 20 4% 40%;
+    --neutral-500: 20 4% 44%;
+    --neutral-600: 0 4% 74%;
+    --neutral-700: 0 4% 78%;
+    --neutral-800: 0 4% 86%;
+    --neutral-900: 0 4% 95%;
+    --accent-200: var(--accent-tint);
+    --accent-300: var(--primary);
+    --accent-400: var(--primary);
+    --accent-500: var(--primary);
+    --accent-700: var(--accent-poster);
+    --accent-800: var(--primary-fill);
+    --accent-900: var(--foreground);
+    --destructive: var(--primary-fill);
+    --destructive-foreground: var(--primary-foreground);
+    --border: 20 4% 47%;
+    --input: var(--border);
+    --ring: var(--primary);
+    --brass: var(--foreground);
+    --brass-foreground: var(--background);
+    --surface-raised: var(--card);
+    --status-warn: 42 76% 72%;
+    --status-info: 204 78% 75%;
+    --status-danger: var(--primary);
+    --status-ok: 153 52% 68%;
+  }
 }
 
 @layer base {
@@ -123,6 +214,10 @@
     min-height: 100vh;
     text-wrap: pretty;
     -webkit-font-smoothing: antialiased;
+  }
+
+  :root[data-web-theme="dark"] body {
+    color-scheme: dark;
   }
 
   /**
@@ -492,6 +587,10 @@
     color: hsl(var(--background));
   }
 
+  :root[data-web-theme="dark"] .poster-close {
+    color: hsl(var(--primary-foreground));
+  }
+
   .poster-field {
     background: hsl(var(--primary));
     color: hsl(var(--background));
@@ -811,6 +910,10 @@
   font-weight: 600;
   color: hsl(var(--primary-foreground));
   text-decoration: none;
+}
+
+:root[data-web-theme="dark"] .magazine-btn-primary {
+  background-color: hsl(var(--primary-fill));
 }
 
 .magazine-btn-ghost {

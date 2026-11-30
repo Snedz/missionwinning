@@ -110,6 +110,10 @@ export function readRaw(key: string): string | null {
   }
 }
 
+export function prepaintStorageRead(key: string): string {
+  return `(()=>{try{return window.localStorage.getItem(${JSON.stringify(key)})}catch{return null}})()`;
+}
+
 /** Returns true when the value is durably stored, false when only in memory / dropped. */
 export function writeRaw(key: string, value: string): boolean {
   const store = rawStorage();

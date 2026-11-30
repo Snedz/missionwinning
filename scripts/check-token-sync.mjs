@@ -68,8 +68,8 @@ const MOTION_CHECKS = [
   { key: 'VictoryLockMs', min: 300, max: 450 },
 ];
 
-function parseCssRootVars(cssText, label = 'src/index.css') {
-  const rootBlock = cssText.match(/:root\s*\{([^}]+)\}/s);
+function parseCssRootVars(cssText, label = 'src/index.css', selector = /:root\s*\{([^}]+)\}/s) {
+  const rootBlock = cssText.match(selector);
   if (!rootBlock) throw new Error(`No :root block in ${label}`);
   const vars = {};
   for (const line of rootBlock[1].split('\n')) {
@@ -141,7 +141,9 @@ function status(ok) {
   return ok ? 'OK' : 'DRIFT';
 }
 
-const cssVars = parseCssRootVars(fs.readFileSync(CSS_PATH, 'utf8'));
+const webCss = fs.readFileSync(CSS_PATH, 'utf8');
+const cssVars = parseCssRootVars(webCss);
+const darkVars = parseCssRootVars(webCss, 'web dark tokens', /:root\[data-web-theme="dark"\]\s*\{([^}]+)\}/s);
 const androidColors = parseAndroidColors(fs.readFileSync(COLORS_PATH, 'utf8'));
 const androidMotion = parseAndroidMotion(fs.readFileSync(MOTION_PATH, 'utf8'));
 
@@ -251,6 +253,13 @@ for (const check of MOTION_CHECKS) {
   console.log(
     `${pad(check.key, mcol.key)} ${pad(value ?? '(missing)', mcol.value)} ${pad(`${check.min}–${check.max}`, mcol.range)} ${pad(status(inRange), mcol.result)}`,
   );
+}
+
+for (const [token, target] of [['--background', BRAND_HEX.ink], ['--foreground', BRAND_HEX.paper]]) {
+  const value = darkVars[token];
+  const hex = value ? hslToHex(value.h, value.s, value.l) : '(missing)';
+  if (!value || !colorsWithinTolerance(hex, target)) drift = true;
+  console.log(`Web dark ${token}: ${hex} (target ${target})`);
 }
 
 console.log(drift ? '\n✗ Token or motion drift detected.\n' : '\n✓ All brand tokens and motion constants in sync.\n');
