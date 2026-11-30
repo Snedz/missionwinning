@@ -23,18 +23,22 @@ import { track } from '@/lib/analytics';
 import {
   downloadWorkoutCsv,
   importDiaryText,
+  peekWorkoutImportUndoBatch,
   previewDiaryImport,
+  undoLastWorkoutImport,
   type CsvImportPreview,
 } from '@/lib/workout/importCsvRestore';
 import type { WorkoutCsvDialect } from '@/lib/workout/importCsv';
+import { WorkoutCsvImportPreview } from '@/components/workout/WorkoutCsvImportPreview';
 
 export function ProfileImportCard() {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const [showDrop, setShowDrop] = useState(false);
+  const [showDrop, setShowDrop] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [preview, setPreview] = useState<CsvImportPreview | null>(null);
+  const [undoVisible, setUndoVisible] = useState(() => peekWorkoutImportUndoBatch() != null);
 
   const handleExport = useCallback(
     (dialect: WorkoutCsvDialect) => {
@@ -155,11 +159,35 @@ export function ProfileImportCard() {
                   duplicates: result.duplicates ?? 0,
                 }),
       });
+      setUndoVisible(true);
       reloadAfterRestore();
     } finally {
       setBusy(false);
     }
   }, [busy, failRead, pendingText, t, toast]);
+
+  const handleUndoImport = useCallback(() => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = undoLastWorkoutImport();
+      if (!result.ok) {
+        setUndoVisible(false);
+        return;
+      }
+      toast({
+        title: t('csvImportUndoDone', {
+          defaultValue: 'Last import removed. Your earlier history is back. Reloading…',
+        }),
+      });
+      setUndoVisible(false);
+      setPreview(null);
+      setPendingText(null);
+      reloadAfterRestore();
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, t, toast]);
 
   return (
     <div className="house-card space-y-3" data-testid="account-import-card">
@@ -201,6 +229,17 @@ export function ProfileImportCard() {
               onClick={() => setShowDrop(true)}
             >
               {t('csvImportCta', { defaultValue: 'Import workout CSV' })}
+            </Button>
+          ) : null}
+          {undoVisible ? (
+            <Button
+              variant="outline"
+              className="min-h-[44px] tap-target"
+              disabled={busy}
+              data-testid="csv-import-undo"
+              onClick={handleUndoImport}
+            >
+              {t('csvImportUndo', { defaultValue: 'Undo last import' })}
             </Button>
           ) : null}
         </div>
@@ -258,35 +297,16 @@ export function ProfileImportCard() {
                 })}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                {t('csvImportPreviewSummary', {
-                  defaultValue: '{{workouts}} workouts · {{sets}} sets',
-                  workouts: preview.workouts.length,
-                  sets: preview.setCount,
-                })}
-              </p>
+              <WorkoutCsvImportPreview
+                sourceLabel={preview.sourceLabel}
+                workoutCount={preview.workouts.length}
+                setCount={preview.setCount}
+                dateRange={preview.dateRange}
+                exerciseStats={preview.exerciseStats}
+                skippedRows={preview.skippedRows}
+                duplicates={preview.duplicates}
+              />
             )}
-            {preview.skippedRows > 0 ? (
-              <p className="text-sm text-muted-foreground" data-csv-import-skipped="">
-                {t('csvImportPreviewSkipped', {
-                  defaultValue: '{{count}} rows skipped',
-                  count: preview.skippedRows,
-                })}
-              </p>
-            ) : null}
-            {(preview.kind === 'measurements'
-              ? preview.measurementDuplicates
-              : preview.duplicates) > 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t('csvImportPreviewAlready', {
-                  defaultValue: '{{count}} already here',
-                  count:
-                    preview.kind === 'measurements'
-                      ? preview.measurementDuplicates
-                      : preview.duplicates,
-                })}
-              </p>
-            ) : null}
             <ul className="space-y-1 text-sm text-foreground">
               {preview.kind === 'measurements'
                 ? preview.measurements.slice(0, 5).map((m) => (
