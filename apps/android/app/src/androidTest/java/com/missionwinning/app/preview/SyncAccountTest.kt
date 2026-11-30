@@ -13,6 +13,7 @@ import com.missionwinning.core.network.AuthSession
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.SupabaseAuthClient
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -140,6 +141,155 @@ class SyncAccountTest {
             assertEquals(2, requests.size)
             assertEquals(requests[0], requests[1])
             assertEquals("first", f.db.dao().allWorkouts().single().id)
+        }
+    }
+
+    @Test fun freshInstallPullsCloudRevisionOneWithoutPostingDefaults() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = """{"weightUnit":"lb","defaultRestSeconds":90,"equipment":"dumbbells-only","barWeightKg":15,"barWeightLb":35,"revision":1}"""
+            f.response = { _, method, url, payload ->
+                if (url == "/api/mobile/sync/prefs") {
+                    if (method == "POST") {
+                        cloud = payload.substringAfter(":").dropLast(1)
+                        "{}"
+                    } else """{"prefs":$cloud}"""
+                } else "{}"
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals("lb", f.db.dao().getPref(MwRepository.KEY_WEIGHT_UNIT))
+            assertEquals("90", f.db.dao().getPref(MwRepository.KEY_DEFAULT_REST))
+            assertEquals(emptyList<String>(), f.paths("alice", "POST").filter { it.endsWith("/sync/prefs") })
+
+            MwRepository.create(f.db).setWeightUnit("kg")
+            f.engine.syncDetailed()
+            assertEquals(listOf("/api/mobile/sync/prefs"), f.paths("alice", "POST").filter { it.endsWith("/sync/prefs") })
+            f.engine.syncDetailed()
+            assertEquals(1, f.paths("alice", "POST").count { it.endsWith("/sync/prefs") })
+        }
+    }
+
+    @Test fun guestRevisionDoesNotOutrankAnExistingAccount() = runBlocking {
+        SyncFixture().use { f ->
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(120)
+            repo.setWeightUnit("lb")
+            repo.setWeightUnit("kg")
+            assertEquals("3", f.db.dao().getPref(SyncEngine.KEY_PREFS_REVISION))
+            f.response = { _, method, path, _ ->
+                if (method == "GET" && path.endsWith("/sync/prefs")) """{"prefs":{"weightUnit":"lb","defaultRestSeconds":90,"equipment":"dumbbells","revision":1}}""" else "{}"
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals(emptyList<String>(), f.paths("alice", "POST").filter { it.endsWith("/sync/prefs") })
+            assertEquals("lb", repo.weightUnit())
+            assertEquals(90, repo.defaultRestSeconds())
+        }
+    }
+
+    @Test fun concurrentChangesOnDifferentFieldsBothSurvive() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":90,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    val incoming = JSONObject(payload).getJSONObject("prefs")
+                    if (incoming.getInt("revision") > cloud.getInt("revision")) {
+                        cloud = incoming
+                        "{}"
+                    } else """{"skipped":true}"""
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val repo = MwRepository.create(f.db)
+            repo.setWeightUnit("kg")
+            cloud.put("defaultRestSeconds", 120).put("revision", 2)
+
+            f.engine.syncDetailed()
+            assertEquals("kg", repo.weightUnit())
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals("kg", cloud.optString("weightUnit", "kg"))
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(3, cloud.getInt("revision"))
+        }
+    }
+
+    @Test fun signedInEditSurvivesSignOutBeforeFirstPrefsPullWithoutUploadingGuestEdits() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":90,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    cloud = JSONObject(payload).getJSONObject("prefs")
+                    "{}"
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(120)
+            f.auth.signOut()
+            repo.setWeightUnit("kg")
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals("lb", repo.weightUnit())
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(2, cloud.getInt("revision"))
+        }
+    }
+
+    @Test fun successfulUploadIsAcknowledgedEvenIfAccountSignsOutBeforeResponse() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":60,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    cloud = JSONObject(payload).getJSONObject("prefs")
+                    runBlocking { f.auth.signOut() }
+                    "{}"
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(90)
+            f.engine.syncDetailed()
+            assertEquals(90, cloud.getInt("defaultRestSeconds"))
+            assertEquals(null, f.store.load())
+
+            cloud.put("defaultRestSeconds", 120).put("revision", 3)
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals(1, f.paths("alice", "POST").count { it.endsWith("/sync/prefs") })
+        }
+    }
+
+    @Test fun revertingALocalEditDoesNotOverwriteAnotherDevicesChange() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":60,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    cloud = JSONObject(payload).getJSONObject("prefs")
+                    "{}"
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(90)
+            repo.setDefaultRestSeconds(60)
+            repo.setWeightUnit("kg")
+            cloud.put("defaultRestSeconds", 120).put("revision", 2)
+
+            f.engine.syncDetailed()
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals("kg", repo.weightUnit())
+            assertEquals(3, cloud.getInt("revision"))
         }
     }
 

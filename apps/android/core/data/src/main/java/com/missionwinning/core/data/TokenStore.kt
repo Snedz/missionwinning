@@ -12,6 +12,9 @@ class TokenStore(
     private val dao = db.dao()
 
     suspend fun save(session: AuthSession) = db.withTransaction {
+        if (dao.getPref(KEY_USER_ID) != session.userId) {
+            dao.setPref(PrefEntity(SyncEngine.KEY_PREFS_ACCOUNT, ""))
+        }
         dao.setPref(PrefEntity(KEY_ACCESS, TokenCrypto.encrypt(session.accessToken)))
         dao.setPref(PrefEntity(KEY_REFRESH, TokenCrypto.encrypt(session.refreshToken)))
         dao.setPref(PrefEntity(KEY_EXPIRES, session.expiresAtEpochMs.toString()))
@@ -36,6 +39,7 @@ class TokenStore(
     }
 
     suspend fun clear() = db.withTransaction {
+        dao.setPref(PrefEntity(SyncEngine.KEY_PREFS_ACCOUNT, ""))
         dao.setPref(PrefEntity(KEY_ACCESS, ""))
         dao.setPref(PrefEntity(KEY_REFRESH, ""))
         dao.setPref(PrefEntity(KEY_EXPIRES, "0"))

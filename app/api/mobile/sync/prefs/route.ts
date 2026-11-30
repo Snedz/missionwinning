@@ -60,18 +60,7 @@ export const POST = withApiLogging('mobile/sync/prefs', async (request: NextRequ
 
   const p = parsed.data.prefs;
   const now = new Date().toISOString();
-  const { data: existing } = await supabase
-    .from('mobile_user_prefs')
-    .select('revision')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  const serverRev = (existing?.revision as number | undefined) ?? 0;
-  if (p.revision < serverRev) {
-    return NextResponse.json({ ok: true, skipped: true, revision: serverRev });
-  }
-
-  const { error } = await supabase.from('mobile_user_prefs').upsert({
+  const row = {
     user_id: user.id,
     weight_unit: p.weightUnit,
     default_rest_seconds: p.defaultRestSeconds,
@@ -80,8 +69,17 @@ export const POST = withApiLogging('mobile/sync/prefs', async (request: NextRequ
     bar_weight_lb: p.barWeightLb,
     revision: p.revision,
     updated_at: p.updatedAt ?? now,
-  });
-  if (error) {
+  };
+  const prefs = supabase.from('mobile_user_prefs');
+  const inserted = await prefs.upsert(row, { onConflict: 'user_id', ignoreDuplicates: true })
+    .select('revision').maybeSingle();
+  const updated = !inserted.error && !inserted.data
+    ? await prefs.update(row).eq('user_id', user.id).lt('revision', p.revision).select('revision').maybeSingle()
+    : inserted;
+  const existing = !updated.error && !updated.data
+    ? await prefs.select('revision').eq('user_id', user.id).maybeSingle()
+    : updated;
+  if (existing.error || !existing.data) {
     /*
      * `.211` — an opaque code, not the database's own words.
      *
@@ -90,10 +88,14 @@ export const POST = withApiLogging('mobile/sync/prefs', async (request: NextRequ
      * — a free schema map for anyone probing the mobile sync surface. The
      * detail still reaches the server log, where the person debugging it is.
      */
-    console.error('[mobile/sync] %s', error.message);
+    console.error('[mobile/sync] %s', existing.error?.message ?? 'prefs row missing');
     return NextResponse.json({ error: 'sync_failed' }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, revision: p.revision });
+  return NextResponse.json({
+    ok: true,
+    ...(!updated.data ? { skipped: true } : {}),
+    revision: existing.data.revision,
+  });
 });
 
 export const GET = withApiLogging('mobile/sync/prefs', async (request: NextRequest) => {
