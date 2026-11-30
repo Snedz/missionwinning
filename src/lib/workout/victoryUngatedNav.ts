@@ -36,3 +36,11 @@ export function filterVictorySecondaryLinksForPublicLogger(
 ): VictorySecondaryLink[] {
   return links.filter((link) => isVictoryHrefPublicWhileGated(link.href));
 }
+
+/** Coerce Victory Next when the public gate is on or coach APIs are unreachable (403). */
+export function shouldCoerceVictoryNavForPublicLogger(input: {
+  clientPrivateGateEnabled: boolean;
+  coachApiReachable: boolean;
+}): boolean {
+  return input.clientPrivateGateEnabled || !input.coachApiReachable;
+}

@@ -8,7 +8,9 @@ import { confirmPrivateGateCookie } from '@/lib/confirmPrivateGateCookie';
 import { isClientPrivateGateEnabled } from '@/lib/privateGateClientFlag';
 
 export function isCoachApiGateProbeRequired(): boolean {
-  return isClientPrivateGateEnabled();
+  if (isClientPrivateGateEnabled()) return true;
+  /** Live prod may gate APIs while `NEXT_PUBLIC_PRIVATE_GATE` is absent from a chunk. */
+  return process.env.NODE_ENV === 'production';
 }
 
 export function isOfflineForCoachApi(): boolean {
@@ -18,13 +20,12 @@ export function isOfflineForCoachApi(): boolean {
 /** Sync guess before the gate probe resolves — conservative when gate is on. */
 export function coachApiReachableSync(): boolean {
   if (isOfflineForCoachApi()) return false;
-  if (!isClientPrivateGateEnabled()) return true;
-  return false;
+  if (isCoachApiGateProbeRequired()) return false;
+  return true;
 }
 
 export function coachApiReachableAfterGateProbe(cookieAccepted: boolean): boolean {
   if (isOfflineForCoachApi()) return false;
-  if (!isClientPrivateGateEnabled()) return true;
   return cookieAccepted;
 }
 

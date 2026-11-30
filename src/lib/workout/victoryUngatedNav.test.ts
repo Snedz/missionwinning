@@ -6,6 +6,7 @@ import {
   coerceVictoryNextActionForPublicLogger,
   filterVictorySecondaryLinksForPublicLogger,
   isVictoryHrefPublicWhileGated,
+  shouldCoerceVictoryNavForPublicLogger,
 } from './victoryUngatedNav';
 
 const root = path.join(import.meta.dirname, '..', '..', '..');
@@ -42,6 +43,44 @@ describe('victoryUngatedNav', () => {
     ]);
     assert.equal(filtered.length, 0);
   });
+
+  it('coerces when the client private gate flag is on', () => {
+    assert.equal(
+      shouldCoerceVictoryNavForPublicLogger({
+        clientPrivateGateEnabled: true,
+        coachApiReachable: true,
+      }),
+      true
+    );
+  });
+
+  it('coerces when coach API is unreachable (403 / no gate cookie)', () => {
+    assert.equal(
+      shouldCoerceVictoryNavForPublicLogger({
+        clientPrivateGateEnabled: false,
+        coachApiReachable: false,
+      }),
+      true
+    );
+    const coerced = coerceVictoryNextActionForPublicLogger({
+      href: '/coach',
+      labelKey: 'victoryNextCoachLabel',
+      defaultLabel: 'See Mission Coach',
+      reasonKey: 'victoryNextCoachReason',
+      defaultReason: 'Coach adapts your week from this log.',
+    });
+    assert.equal(coerced.href, '/log');
+  });
+
+  it('keeps coach Next when the gate is off and coach API is reachable', () => {
+    assert.equal(
+      shouldCoerceVictoryNavForPublicLogger({
+        clientPrivateGateEnabled: false,
+        coachApiReachable: true,
+      }),
+      false
+    );
+  });
 });
 
 describe('Session locked modal polish', () => {
@@ -49,8 +88,10 @@ describe('Session locked modal polish', () => {
     const sheet = read('src/components/workout/WorkoutVictorySheet.tsx');
     assert.match(sheet, /overlayClassName="victory-dialog-scrim"/);
     assert.match(sheet, /onOpenAutoFocus=\{\(event\) => event\.preventDefault\(\)\}/);
-    assert.match(sheet, /kalligator-celebrate\.webp/);
-    assert.match(sheet, /onError=\{\(\) => setCelebrateMascotBroken\(true\)\}/);
+    assert.match(sheet, /kalligator-mark\.svg/);
+    assert.doesNotMatch(sheet, /kalligator-celebrate\.webp/);
+    assert.match(sheet, /shouldCoerceVictoryNavForPublicLogger/);
+    assert.match(sheet, /useCoachApiReachable/);
     assert.match(sheet, /coerceVictoryNextActionForPublicLogger/);
   });
 

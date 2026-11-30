@@ -35,9 +35,9 @@ describe('Train surfaces wire coachApiReachable before fetch', () => {
     assert.equal(typeof isCoachApiGateProbeRequired(), 'boolean');
   });
 
-  it('after-probe policy returns the cookie probe when the gate is on', () => {
+  it('after-probe policy follows the gate cookie probe result', () => {
     const policy = read('src/lib/coach/coachApiReachable.ts');
-    assert.match(policy, /if \(!isClientPrivateGateEnabled\(\)\) return true/);
     assert.match(policy, /return cookieAccepted/);
+    assert.doesNotMatch(policy, /if \(!isClientPrivateGateEnabled\(\)\) return true/);
   });
 });

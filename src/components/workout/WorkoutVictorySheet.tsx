@@ -69,9 +69,11 @@ import {
 import { topLiftDeltas } from '@/lib/workout/victoryVsLastLifts';
 import { normalizeVictoryDiaryLine } from '@/lib/workout/victoryDiaryLine';
 import { isClientPrivateGateEnabled } from '@/lib/privateGateClientFlag';
+import { useCoachApiReachable } from '@/hooks/useCoachApiReachable';
 import {
   coerceVictoryNextActionForPublicLogger,
   filterVictorySecondaryLinksForPublicLogger,
+  shouldCoerceVictoryNavForPublicLogger,
 } from '@/lib/workout/victoryUngatedNav';
 
 type Props = {
@@ -125,15 +127,18 @@ export function WorkoutVictorySheet({
   const [feelSaved, setFeelSaved] = useState(false);
   /** Share ladder full fail only — never cancel. Design review 2A. */
   const [shareFailHint, setShareFailHint] = useState(false);
-  const [celebrateMascotBroken, setCelebrateMascotBroken] = useState(false);
-  const publicGateCoerce = isClientPrivateGateEnabled();
+  const coachApiReachable = useCoachApiReachable();
+  const coerceVictoryNav = shouldCoerceVictoryNavForPublicLogger({
+    clientPrivateGateEnabled: isClientPrivateGateEnabled(),
+    coachApiReachable,
+  });
 
   const victoryNextAction = useMemo(() => {
     if (!summary?.nextAction) return null;
-    return publicGateCoerce
+    return coerceVictoryNav
       ? coerceVictoryNextActionForPublicLogger(summary.nextAction)
       : summary.nextAction;
-  }, [publicGateCoerce, summary?.nextAction]);
+  }, [coerceVictoryNav, summary?.nextAction]);
 
   const secondaryLinks = useMemo(() => {
     if (!victoryNextAction) return [];
@@ -154,10 +159,10 @@ export function WorkoutVictorySheet({
       workingMuscleGroups: summary!.workingMuscleGroups,
       moveSurfaceEnabled: isSurfaceEnabled('move'),
     });
-    return publicGateCoerce
+    return coerceVictoryNav
       ? filterVictorySecondaryLinksForPublicLogger(built)
       : built;
-  }, [publicGateCoerce, summary, victoryNextAction]);
+  }, [coerceVictoryNav, summary, victoryNextAction]);
 
   const vsLastLifts = useMemo(
     () => (finishedLog ? topLiftDeltas(finishedLog, workoutHistory) : []),
@@ -333,20 +338,15 @@ export function WorkoutVictorySheet({
         <div data-testid="victory-scroll" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
         <DialogHeader className="text-center space-y-3 victory-reveal">
           <div
-            className="mx-auto relative h-16 w-16 overflow-hidden border-2 border-border bg-card"
+            className="mx-auto relative h-16 w-16 border-2 border-border bg-transparent"
             data-testid="victory-mascot"
           >
             <Image
-              src={
-                celebrateMascotBroken
-                  ? '/brand/mascot/kalligator-mark.svg'
-                  : '/brand/mascot/kalligator-celebrate.webp'
-              }
+              src="/brand/mascot/kalligator-mark.svg"
               alt=""
               width={64}
               height={64}
-              className="h-full w-full object-cover"
-              onError={() => setCelebrateMascotBroken(true)}
+              className="h-full w-full object-contain"
             />
             <span className="sr-only">
               {t('victoryMascotCue', { defaultValue: 'Session saved.' })}
