@@ -168,6 +168,35 @@ describe('midSessionLoadSwapActive', () => {
   });
 });
 
+describe('planMidSessionLoadRecalc warmup guard', () => {
+  it('does not change working sets when the edited row is warmup', () => {
+    const sets = [
+      { id: 'w', reps: 10, weight: 40, completed: false, kind: 'warmup' as const },
+      { id: '1', reps: 5, weight: 100, completed: false, kind: 'normal' as const },
+      { id: '2', reps: 5, weight: 100, completed: false, kind: 'normal' as const },
+    ];
+    const snapshot = buildPrescriptionSnapshot([
+      { reps: 10, weight: 40 },
+      { reps: 5, weight: 100 },
+      { reps: 5, weight: 100 },
+    ]);
+    const result = planMidSessionLoadRecalc({
+      sets,
+      snapshot,
+      editedSetIdx: 0,
+      newWeight: 50,
+      step: 2.5,
+      repMin: 4,
+      repMax: 8,
+    });
+    assert.equal(result.changed, false);
+    assert.equal(result.sets[1]!.reps, 5);
+    assert.equal(result.sets[1]!.weight, 100);
+    assert.equal(result.sets[2]!.reps, 5);
+    assert.equal(result.cue, null);
+  });
+});
+
 describe('load swap cue surface', () => {
   it('ActiveExerciseCard renders log-console-load-swap-cue on the set-table path', () => {
     const src = readFileSync(

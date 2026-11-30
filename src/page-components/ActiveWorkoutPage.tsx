@@ -275,6 +275,16 @@ export function ActiveWorkoutPage() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [hardWarningOpen, setHardWarningOpen] = useState(false);
   const hardWarningAckKey = useRef<string | null>(null);
+  const loadRecalcTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadRecalcPendingRef = useRef<{ exIdx: number; setIdx: number; weight: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    return () => {
+      if (loadRecalcTimerRef.current) clearTimeout(loadRecalcTimerRef.current);
+    };
+  }, []);
   const [readinessBefore, setReadinessBefore] = useState<number | null>(null);
   const [readinessAfter, setReadinessAfter] = useState<number | null>(null);
   const [offerVolumeTrim, setOfferVolumeTrim] = useState(false);
@@ -442,27 +452,42 @@ export function ActiveWorkoutPage() {
       [key]: nextSetInput({ prevManual: prev[key], resolved, field, value }),
     }));
 
-    if (field === 'weight' && exLog?.prescribed && set && !set.completed) {
-      applyMidSessionLoadRecalc(exIdx, setIdx, value, units, goalId);
-      const adjusted = useWorkoutStore.getState().activeWorkout?.exercises[exIdx]?.sets;
-      if (adjusted) {
-        setSetInputs((prev) => {
-          const out = { ...prev };
-          adjusted.forEach((row, i) => {
-            if (row.completed || i === setIdx || row.kind === 'warmup') return;
-            delete out[setInputKey(exIdx, i)];
+    if (
+      field === 'weight' &&
+      exLog?.prescribed &&
+      set &&
+      !set.completed &&
+      set.kind !== 'warmup'
+    ) {
+      loadRecalcPendingRef.current = { exIdx, setIdx, weight: value };
+      if (loadRecalcTimerRef.current) clearTimeout(loadRecalcTimerRef.current);
+      loadRecalcTimerRef.current = setTimeout(() => {
+        loadRecalcTimerRef.current = null;
+        const pending = loadRecalcPendingRef.current;
+        if (!pending) return;
+        const { exIdx: pEx, setIdx: pSet, weight: pWeight } = pending;
+        const inputKey = setInputKey(pEx, pSet);
+        applyMidSessionLoadRecalc(pEx, pSet, pWeight, units, goalId);
+        const adjusted = useWorkoutStore.getState().activeWorkout?.exercises[pEx]?.sets;
+        if (adjusted) {
+          setSetInputs((prev) => {
+            const out = { ...prev };
+            adjusted.forEach((row, i) => {
+              if (row.completed || i === pSet || row.kind === 'warmup') return;
+              delete out[setInputKey(pEx, i)];
+            });
+            const row = adjusted[pSet];
+            const manual = out[inputKey];
+            if (row && !row.completed) {
+              out[inputKey] = {
+                reps: row.reps,
+                weight: manual?.weight ?? pWeight,
+              };
+            }
+            return out;
           });
-          const row = adjusted[setIdx];
-          const manual = out[key];
-          if (row && !row.completed) {
-            out[key] = {
-              reps: row.reps,
-              weight: manual?.weight ?? value,
-            };
-          }
-          return out;
-        });
-      }
+        }
+      }, 400);
     }
   };
 

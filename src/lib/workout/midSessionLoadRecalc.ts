@@ -110,6 +110,11 @@ export function planMidSessionLoadRecalc(
     return { changed: false, sets, cue: null };
   }
 
+  const edited = sets[editedSetIdx];
+  if (edited?.kind === 'warmup') {
+    return { changed: false, sets, cue: null };
+  }
+
   const anchor = anchorForSet(snapshot, editedSetIdx);
   const roundedWeight = roundToStep(Math.max(0, newWeight), step);
   const reverted = loadsMatch(roundedWeight, anchor.weight, step);

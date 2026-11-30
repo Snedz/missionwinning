@@ -855,6 +855,7 @@ export const useWorkoutStore = create<WorkoutState>()(
           const exercises = [...s.activeWorkout.exercises];
           const ex = exercises[exerciseIndex];
           if (!ex?.prescribed) return s;
+          if (ex.sets[setIndex]?.kind === 'warmup') return s;
 
           const snapshot =
             ex.prescriptionSnapshot && ex.prescriptionSnapshot.length > 0

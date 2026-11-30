@@ -82,6 +82,9 @@
   "activeOverloadHold": "Hold",
   "activeOverloadFromLast": "From last time",
   "activeOverloadPrescribed": "Coach plan",
+  "activeMidLoadRecalcLighter": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
+  "activeMidLoadRecalcHeavier": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
+  "activeMidLoadRecalcReverted": "Back to Coach load — rep targets restored.",
   "activeUseNextTarget": "Use next target",
   "activeSetKindMore": "Kind",
   "activeSetOf": "Set {{current}} of {{total}}",
@@ -228,8 +231,5 @@
   "victoryMascotCue": "Session saved.",
   "victorySessionDetails": "Session details",
   "activeRestSkipAriaFinal": "Skip rest — go",
-  "activeRestSkipAriaPlain": "Skip rest",
-  "activeMidLoadRecalcLighter": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
-  "activeMidLoadRecalcHeavier": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
-  "activeMidLoadRecalcReverted": "Back to Coach load — rep targets restored."
+  "activeRestSkipAriaPlain": "Skip rest"
 }
