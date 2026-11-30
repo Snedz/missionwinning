@@ -305,11 +305,12 @@ class SyncEngine(
         } ?: return
         if (!client.pushPrefs(prefs, session.accessToken).getOrThrow()) return
         db.withTransaction {
-            if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction
             val current = dao.pendingPrefs(session.userId)
             val unacknowledged = current.filter { (key, value) -> pending[key] != value }
             if (unacknowledged != current) dao.savePendingPrefs(session.userId, unacknowledged)
-            applySyncedPrefs(prefs, session.userId, prefs.withPendingPrefs(unacknowledged))
+            if (dao.getPref(TokenStore.KEY_USER_ID) == session.userId) {
+                applySyncedPrefs(prefs, session.userId, prefs.withPendingPrefs(unacknowledged))
+            }
         }
     }
 
