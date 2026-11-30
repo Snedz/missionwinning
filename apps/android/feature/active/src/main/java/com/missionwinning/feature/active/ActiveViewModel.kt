@@ -3,6 +3,7 @@ package com.missionwinning.feature.active
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.missionwinning.core.common.ActiveSessionHub
+import com.missionwinning.core.data.LocalCoachSeed
 import com.missionwinning.core.data.MwRepository
 import com.missionwinning.core.data.SessionDraftRepository
 import com.missionwinning.core.data.SetLogEntity
@@ -11,9 +12,11 @@ import com.missionwinning.core.model.ExerciseCatalog
 import com.missionwinning.core.model.LoggedSet
 import com.missionwinning.core.model.Progression
 import com.missionwinning.core.model.SetKind
+import com.missionwinning.core.model.WeightUnits
 import com.missionwinning.core.network.PlanExerciseDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +47,8 @@ data class ActiveUiState(
     val streakDays: Int = 0,
     /** Transient: last completed set was a PR (drives haptic / toast chip). */
     val lastPrSetId: String? = null,
+    internal val workoutSaved: Boolean = false,
+    internal val planWeekStart: String? = null,
 ) {
     val doneCount: Int get() = exercises.sumOf { ex -> ex.sets.count { it.done } }
     val totalSets: Int get() = exercises.sumOf { it.sets.size }
@@ -104,6 +109,7 @@ class ActiveViewModel @Inject constructor(
     /** Absolute rest end for notification (screen-off accurate). */
     private var restDeadlineMs: Long? = null
     private var draftJob: Job? = null
+    private var preventFinishedDraftReplay = false
     /** Best prior e1RM by exerciseId from Room history (loaded on start). */
     private var priorBestE1rm: Map<String, Double> = emptyMap()
     private var priorSamples: List<Progression.SetSample> = emptyList()
@@ -122,7 +128,7 @@ class ActiveViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _state.collect { st ->
-                if (st.sessionId.isBlank() || st.finished != null || st.finishing) return@collect
+                if (st.sessionId.isBlank() || st.finished != null || st.workoutSaved || st.finishing) return@collect
                 if (st.exercises.isEmpty() && !MwRepository.isFreeformSession(st.sessionId)) return@collect
                 draftJob?.cancel()
                 draftJob = viewModelScope.launch {
@@ -136,7 +142,8 @@ class ActiveViewModel @Inject constructor(
     suspend fun searchExercises(query: String, equipment: String? = null, muscle: String? = null) =
         repository.searchExercises(query, equipment, muscle)
 
-    fun start(sessionId: String, workoutName: String, fallbackSets: Int) {
+    fun start(sessionId: String, workoutName: String, fallbackSets: Int, preventFinishedDraftReplay: Boolean = false) {
+        this.preventFinishedDraftReplay = preventFinishedDraftReplay
         startedAt = System.currentTimeMillis()
         restDeadlineMs = null
         viewModelScope.launch {
@@ -154,6 +161,7 @@ class ActiveViewModel @Inject constructor(
                 _state.value = ActiveUiState(
                     workoutName = draft.workoutName.ifBlank { workoutName },
                     sessionId = sessionId,
+                    planWeekStart = draft.planWeekStart,
                     exercises = draft.exercises.map { it.toActive() },
                     weightUnit = draft.weightUnit.ifBlank { unit },
                     defaultRestSeconds = draft.defaultRestSeconds,
@@ -214,10 +222,12 @@ class ActiveViewModel @Inject constructor(
                 workoutName = workoutName,
                 fallbackSets = fallbackSets,
                 displayUnit = unit,
+                seedUnit = if (LocalCoachSeed.isOfflinePlan(plan.plan)) plan.plan.weightUnit else null,
             )
             _state.value = ActiveUiState(
                 workoutName = workoutName,
                 sessionId = sessionId,
+                planWeekStart = session?.let { plan.plan.weekStart },
                 exercises = exercises,
                 weightUnit = unit,
                 defaultRestSeconds = defaultRest,
@@ -652,8 +662,8 @@ class ActiveViewModel @Inject constructor(
     }
 
     private fun finish() {
-        if (_state.value.finishing) return
         val st = _state.value
+        if (st.finishing || st.workoutSaved) return
         if (!ActiveSessionLogic.canFinish(st.exercises)) {
             _state.update {
                 it.copy(error = "Complete at least one set before finishing.")
@@ -663,6 +673,7 @@ class ActiveViewModel @Inject constructor(
         viewModelScope.launch {
             restDeadlineMs = null
             _state.update { it.copy(finishing = true, error = null) }
+            if (preventFinishedDraftReplay) draftJob?.cancelAndJoin()
             ActiveSessionHub.clear()
             runCatching {
                 val snap = _state.value
@@ -693,7 +704,7 @@ class ActiveViewModel @Inject constructor(
                 sessionDrafts.clear()
                 // Coach week progress only for plan sessions — not routines / freeform.
                 if (MwRepository.isCoachSession(snap.sessionId)) {
-                    runCatching { repository.markSessionDone(snap.sessionId) }
+                    runCatching { repository.markSessionDone(snap.sessionId, result.workoutId, snap.planWeekStart) }
                 }
                 // Optional Health Connect write (app module implements via reflection-free callback on repo side later)
                 runCatching {
@@ -710,6 +721,7 @@ class ActiveViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         finishing = false,
+                        workoutSaved = preventFinishedDraftReplay,
                         finished = FinishedPayload(
                             name = snap.workoutName,
                             sets = entities.size,
@@ -732,6 +744,7 @@ class ActiveViewModel @Inject constructor(
         workoutName: String,
         fallbackSets: Int,
         displayUnit: String,
+        seedUnit: String? = null,
     ): List<ActiveExercise> {
         val source = if (sessionExercises.isNotEmpty()) {
             sessionExercises
@@ -740,13 +753,21 @@ class ActiveViewModel @Inject constructor(
         }
         return source.map { ex ->
             val name = ExerciseCatalog.displayName(ex.exerciseId).ifBlank { workoutName }
+            val targetReps = ActiveSessionLogic.defaultReps(ex.reps, null)
+            val starterWorkingWeight = if (seedUnit != null && LocalCoachSeed.needsWorkingWeight(ex)) {
+                ActiveSessionLogic.starterWorkingWeight(
+                    repository.latestWorkingLoad(ex.exerciseId, targetReps), displayUnit, targetReps,
+                )
+            } else null
             buildSetsForExercise(
                 exerciseId = ex.exerciseId,
                 exerciseName = name,
                 setCount = ex.sets,
-                targetReps = ex.reps,
-                seedWeight = null,
+                targetReps = targetReps,
+                seedWeight = seedUnit?.let { WeightUnits.convertExact(ex.weight, it, displayUnit) },
                 displayUnit = displayUnit,
+                preferSeed = seedUnit != null,
+                starterWorkingWeight = starterWorkingWeight,
             )
         }
     }
@@ -782,6 +803,8 @@ class ActiveViewModel @Inject constructor(
         targetReps: Int,
         seedWeight: Double?,
         displayUnit: String,
+        preferSeed: Boolean = false,
+        starterWorkingWeight: Double? = null,
     ): ActiveExercise {
         val sets = (0 until setCount.coerceIn(1, 12)).map { idx ->
             val prev = repository.previousSet(exerciseId, idx)
@@ -790,17 +813,13 @@ class ActiveViewModel @Inject constructor(
                 storedUnit = prev?.weightUnit,
                 displayUnit = displayUnit,
             )
-            val weight = when {
-                prevWeight != null && prevWeight > 0.0 -> ActiveSessionLogic.defaultWeight(prevWeight)
-                seedWeight != null -> ActiveSessionLogic.defaultWeight(seedWeight)
-                else -> ActiveSessionLogic.defaultWeight(null)
-            }
+            val weight = ActiveSessionLogic.startingWeight(seedWeight, prevWeight, preferSeed, starterWorkingWeight)
             LoggedSet(
                 id = UUID.randomUUID().toString(),
                 exerciseId = exerciseId,
                 exerciseName = exerciseName,
                 setIndex = idx,
-                reps = ActiveSessionLogic.defaultReps(targetReps, prev?.reps),
+                reps = ActiveSessionLogic.defaultReps(targetReps, if (preferSeed) null else prev?.reps),
                 weight = weight,
                 previousReps = prev?.reps,
                 previousWeight = prevWeight,
@@ -809,7 +828,35 @@ class ActiveViewModel @Inject constructor(
         return ActiveExercise(exerciseId = exerciseId, name = exerciseName, sets = sets)
     }
 
-    private suspend fun persistDraft(st: ActiveUiState) {
+    fun leaveKeepingDraft(onSaved: () -> Unit) {
+        viewModelScope.launch {
+            val snapshot = _state.value
+            if (snapshot.finishing || snapshot.workoutSaved) return@launch
+            if (snapshot.sessionId.isBlank() || snapshot.exercises.isEmpty()) {
+                onSaved()
+                return@launch
+            }
+            draftJob?.cancelAndJoin()
+            persistDraft(snapshot).onSuccess { onSaved() }.onFailure {
+                _state.update { it.copy(error = "Could not save your draft. Keep this workout open and try again.") }
+            }
+        }
+    }
+
+    internal fun discardDraft(onDiscarded: () -> Unit) {
+        viewModelScope.launch {
+            if (_state.value.finishing || _state.value.workoutSaved) return@launch
+            _state.update { it.copy(finishing = true, error = null) }
+            draftJob?.cancelAndJoin()
+            runCatching { sessionDrafts.clear() }
+                .onSuccess { onDiscarded() }
+                .onFailure {
+                    _state.update { it.copy(finishing = false, error = "Could not discard your draft. Try again.") }
+                }
+        }
+    }
+
+    private suspend fun persistDraft(st: ActiveUiState): Result<Unit> =
         runCatching {
             sessionDrafts.save(
                 SessionDraftRepository.DraftPayload(
@@ -817,6 +864,7 @@ class ActiveViewModel @Inject constructor(
                     workoutName = st.workoutName,
                     startedAtMs = startedAt,
                     weightUnit = st.weightUnit,
+                    planWeekStart = st.planWeekStart,
                     restSeconds = st.restSeconds,
                     defaultRestSeconds = st.defaultRestSeconds,
                     exercises = st.exercises.map { ex ->
@@ -847,7 +895,6 @@ class ActiveViewModel @Inject constructor(
                 ),
             )
         }
-    }
 
     private fun SessionDraftRepository.DraftExercise.toActive(): ActiveExercise =
         ActiveExercise(

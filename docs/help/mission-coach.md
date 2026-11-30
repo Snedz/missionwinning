@@ -19,6 +19,8 @@ If Coach shows a lock icon, see [premium-and-billing.md](premium-and-billing.md)
 5. **Adapt** — Miss a session, change equipment, or report low readiness — the plan adjusts (swap to recovery, reschedule focus). If you skip a planned day, Today and Coach offer **Do it now**, **Skip**, or **Slide**. Skip is not a fail and does not break a streak.
 6. **Voice briefing** (optional) — A short weekly summary via AI when configured; falls back to rule-based messages if AI is unavailable.
 
+Choose **Dumbbells** for a plan that uses dumbbells or bodyweight moves that don't need additional exercise equipment. Coach won't ask you for bands, kettlebells, a bench, or a pull-up bar. When equipment changes, Coach replaces exercises where it can without moving the workouts to different days.
+
 Chat on `/coach` is Super Bundle chrome. It does not replace the week.
 
 ### What changed and why
@@ -51,7 +53,7 @@ Both respect your pillar balance; daily insight does not replace the weekly sche
 1. Open **Coach** → review the week strip. A muscle balance view shows front and back from completed sessions in the last two weeks. It does not change the plan.
 2. Tap today's session → start exercises in **Train**.
 3. On a session line, **Swap** offers one or two floor or garage stand-ins when the machine is not there. It changes that line only — it does not rebuild the week.
-4. Log sets as usual — history feeds next week's plan.
+4. Log sets as usual — history feeds next week's plan. If Coach suggests a deload (an easier target for recovery), it won't increase the load or reps from your latest working sets. For assisted moves, Coach keeps the last logged assistance and lowers reps where it can.
 5. Change preferences in Profile (days per week, equipment, goals).
 
 ## Privacy

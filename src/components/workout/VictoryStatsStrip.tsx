@@ -75,9 +75,13 @@ export function VictoryStatsStrip({
         <p className="house-lede house-victory-stat-label font-semibold">
           {t('victoryVolume', { defaultValue: 'Volume' })}
         </p>
-        <p className="text-xl font-semibold tabular-nums text-foreground">
-          {volume.value}
-          <span className="ms-1 house-lede house-victory-volume-unit font-semibold">{volume.unit}</span>
+        <p
+          className="text-xl font-semibold tabular-nums text-foreground"
+          data-testid="victory-volume"
+          aria-label={volume.label}
+        >
+          <span>{volume.value}</span>
+          <span className="house-lede house-victory-volume-unit font-semibold"> {volume.unit}</span>
         </p>
         <VsLastLine>{volumeDelta}</VsLastLine>
       </div>

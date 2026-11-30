@@ -1,5 +1,6 @@
 package com.missionwinning.core.data
 
+import androidx.room.withTransaction
 import com.missionwinning.core.network.CoachPlanResponseDto
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.TrainerAskRequestDto
@@ -23,9 +24,9 @@ class CoachPlanRepository(
         prefs.setEquipmentProfile(equip)
         val plan = if (api != null) {
             api.postCoachPlan(equipment = equip, withAdaptDemo = false)
-                .getOrElse { LocalCoachSeed.build(equipment = equip) }
+                .getOrElse { offlineSeed(equip) }
         } else {
-            LocalCoachSeed.build(equipment = equip)
+            offlineSeed(equip)
         }
         savePlanResponse(plan)
         return plan
@@ -45,7 +46,7 @@ class CoachPlanRepository(
         dao.getCoachPlan()?.let {
             return json.decodeFromString(CoachPlanResponseDto.serializer(), it.json)
         }
-        val local = LocalCoachSeed.build(withAdaptDemo = false, equipment = equip)
+        val local = offlineSeed(equip)
         savePlanResponse(local)
         return local
     }
@@ -62,29 +63,36 @@ class CoachPlanRepository(
         return demo
     }
 
-    suspend fun markSessionDone(sessionId: String): CoachPlanResponseDto {
-        val current = ensureCoachPlan(preferNetwork = false)
-        val next = if (api != null) {
+    suspend fun markSessionDone(sessionId: String, workoutId: String, planWeekStart: String?) {
+        if (planWeekStart.isNullOrBlank()) return
+        val cached = dao.getCoachPlan() ?: return
+        val current = json.decodeFromString(CoachPlanResponseDto.serializer(), cached.json)
+        if (current.plan.weekStart != planWeekStart) return
+        val session = current.plan.sessions.find { it.id == sessionId } ?: return
+        if (session.status == "done") return
+        val next = if (api != null && !LocalCoachSeed.isOfflinePlan(current.plan)) {
             api.adaptPlan(current.plan, sessionId).getOrElse {
                 LocalCoachSeed.markDone(current.plan, sessionId)
             }
         } else {
-            LocalCoachSeed.markDone(current.plan, sessionId)
+            LocalCoachSeed.markDone(current.plan, sessionId, workoutId, dao.coachProgressionHistory())
         }
-        savePlanResponse(next)
-        return next
+        db.withTransaction {
+            if (next.plan.weekStart == planWeekStart && dao.getCoachPlan() == cached) {
+                savePlanResponse(next)
+            }
+        }
     }
 
     suspend fun forceReseedPlan(): CoachPlanResponseDto {
-        dao.clearCoachPlan()
         val equip = prefs.equipmentProfile()
         val plan = if (api != null) {
             api.fetchCoachPlan(equipment = equip).getOrElse {
                 api.postCoachPlan(equipment = equip, withAdaptDemo = false)
-                    .getOrElse { LocalCoachSeed.build(equipment = equip) }
+                    .getOrElse { offlineSeed(equip) }
             }
         } else {
-            LocalCoachSeed.build(equipment = equip)
+            offlineSeed(equip)
         }
         savePlanResponse(plan)
         return plan
@@ -94,6 +102,12 @@ class CoachPlanRepository(
         val client = api ?: return Result.failure(IllegalStateException("coach offline"))
         return client.postTrainerAsk(body)
     }
+
+    private suspend fun offlineSeed(equipment: String): CoachPlanResponseDto = LocalCoachSeed.build(
+        equipment = equipment,
+        history = dao.coachWorkingSets(),
+        weightUnit = prefs.weightUnit(),
+    )
 
     private suspend fun savePlanResponse(resp: CoachPlanResponseDto) {
         dao.upsertCoachPlan(
