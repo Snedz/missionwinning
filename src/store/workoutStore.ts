@@ -25,6 +25,7 @@ import {
   type SetSide,
 } from "@/lib/workout/unilateral";
 import { attachSessionNote } from "@/lib/workout/sessionNote";
+import { hasLoggedWork } from "@/lib/workout/hasLoggedWork";
 import { loadSupabase } from "@/lib/supabaseLazy";
 import { recordWorkoutCompleted } from "@/lib/challenges";
 import { applyWorkoutRewards } from "@/lib/rewards/apply";
@@ -1561,15 +1562,7 @@ export function mergePersistedWorkoutState(
  * the line, because that is the first moment the app holds something the
  * athlete cannot reproduce from memory.
  */
-export function hasLoggedWork(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false;
-  const w = value as { exercises?: unknown };
-  if (!Array.isArray(w.exercises)) return false;
-  return w.exercises.some((ex) => {
-    const sets = (ex as { sets?: unknown } | null)?.sets;
-    return Array.isArray(sets) && sets.some((s) => !!(s as { completed?: unknown })?.completed);
-  });
-}
+export { hasLoggedWork } from '@/lib/workout/hasLoggedWork';
 
 function markHydrated(): void {
   if (useWorkoutStore.getState().hasHydrated) return;

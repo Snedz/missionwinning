@@ -5,16 +5,13 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RuledRadioGroup } from '@/components/ui/RuledRadioGroup';
-import {
-  completeIDay,
-  markIDayStarted,
-  markMissionAccepted,
-} from '@/lib/missionJourney';
+import { completeIDay } from '@/lib/missionJourney';
 import { track } from '@/lib/analytics';
 import { scheduleJourneyPush } from '@/lib/journeySync';
 import { AppLegalFooter } from '@/components/layout/AppLegalFooter';
@@ -29,17 +26,14 @@ import {
   defaultDaysPerWeek,
   saveDaysPerWeek,
 } from '@/lib/coach/schedulePrefs';
-import { useWorkoutStore, hasLoggedWork } from '@/store/workoutStore';
 import '@/components/house/house.css';
 import { BrandMonogram } from '@/components/brand/BrandMonogram';
 import { readRaw, writeRaw } from '@/lib/storage/safeStorage';
 import { STORAGE_KEYS } from '@/lib/storage/keys';
 import { seedHomeGymKitIfUnset } from '@/lib/workout/homeGymKit';
-import {
-  isClientPrivateGateEnabled,
-  navigateAfterPrivateGateUnlock,
-} from '@/lib/privateGateNavigate';
-import { idayFinishPath } from '@/lib/idayFinishPath';
+import { navigateAfterPrivateGateUnlock } from '@/lib/privateGateNavigate';
+import { runWelcomeBegin, welcomeBeginDestination } from '@/lib/welcomeBegin';
+import { activeSessionHasLoggedWorkFromStorage } from '@/lib/workout/activeWorkoutFromStorage';
 import { OnboardingLocaleFields } from '@/components/i18n/OnboardingLocaleFields';
 
 const EXPERIENCE_VALUES = ['beginner', 'intermediate', 'advanced'] as const;
@@ -106,7 +100,8 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
   };
 
   const finish = () => {
-    const go = (path: string) => navigateAfterPrivateGateUnlock(path, router.push);
+    const go = (path: string) =>
+      navigateAfterPrivateGateUnlock(path, (p) => window.location.assign(p));
 
     if (isEdit) {
       saveProfileFields();
@@ -123,21 +118,22 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
      * Cold Begin opens Train. The page writes the compose session.
      * Finish does not start a workout itself.
      */
-    go(
-      idayFinishPath({
-        isEdit: false,
-        hasLoggedWork: hasLoggedWork(useWorkoutStore.getState().activeWorkout),
-        gateOn: isClientPrivateGateEnabled(),
-      })
-    );
+    const dest = welcomeBeginDestination({
+      isEdit: false,
+      hasLoggedWork: activeSessionHasLoggedWorkFromStorage(),
+    });
+    go(dest);
   };
 
   const handleBegin = () => {
-    markIDayStarted();
-    markMissionAccepted();
-    track('iday_started');
-    track('iday_mission_accepted');
-    finish();
+    runWelcomeBegin({
+      isEdit: false,
+      profile: {
+        experience,
+        equipment,
+        primaryGoal,
+      },
+    });
   };
 
   const handleProfileNext = () => {
@@ -160,13 +156,18 @@ export function WelcomePage({ initialEdit = false }: WelcomePageProps) {
           <h1 className="polish-title">
             {t('footerTagline', { defaultValue: 'Log a set.' })}
           </h1>
-          <button
-            type="button"
+          <Link
+            href="/active"
+            role="button"
             className="house-btn house-btn-primary polish-cta"
-            onClick={handleBegin}
+            data-welcome-begin="1"
+            onClick={(event) => {
+              event.preventDefault();
+              handleBegin();
+            }}
           >
             {t('landingHeroLine1', { defaultValue: 'Log a set.' })}
-          </button>
+          </Link>
         </div>
       </div>
     );
