@@ -96,11 +96,11 @@ class MobileApiClient(
         }
     }
 
-    suspend fun pushWorkouts(workouts: List<SyncWorkoutDto>): Result<SyncPushResponseDto> =
+    suspend fun pushWorkouts(workouts: List<SyncWorkoutDto>, accessToken: String? = null): Result<SyncPushResponseDto> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val payload = json.encodeToString(SyncPushRequestDto(workouts = workouts))
-                val req = requestBuilder("/api/mobile/sync/workouts")
+                val req = requestBuilder("/api/mobile/sync/workouts", accessToken)
                     .post(payload.toRequestBody(media))
                     .build()
                 client.newCall(req).execute().use { resp ->

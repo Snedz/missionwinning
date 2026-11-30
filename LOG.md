@@ -1,5 +1,9 @@
 # Mission Winning — Development Log
 
+## 2026-11-30 — Quarantine unverified Android workout history (`.1231`)
+
+Android preserves workout, set, and outbox rows while hiding cloud history until its owner is verified. Never-synced guest workouts stay visible; eligible guest rows require explicit recovery before upload. PRIVATE_MODE stays. Label `2026.07-unified.1231`. [`.1204` LOG rotation](docs/archive/log/LOG-rotate-1204-for-1231.md).
+
 ## 2026-11-30 — Protect saved mobile preferences on first sync (`.1230`)
 
 Android pulls saved account preferences before sending a local revision. The mobile endpoint rejects equal or older revisions so a fresh device or retry cannot overwrite an existing preference snapshot. PRIVATE_MODE stays.
@@ -54,9 +58,6 @@ Split 4 of 5 (concern 5) from #1129 (Merge Steward asked for one concern per PR)
 ## 2026-11-27 — `AGENTS.md` is the single shared agent contract; `CLAUDE.md` points to it (`.1205`)
 
 Split 3 of 5 (concern 4) from #1129 (Merge Steward asked for one concern per PR). Two files carried overlapping agent rules, and `gateDocParity.test.ts` pinned the gate list to `CLAUDE.md`. The 22-step `npm run gate` list and the enforced-engineering-rules table move into `AGENTS.md`, the cloud-VM notes are tightened, `CLAUDE.md` becomes a three-line pointer to `CONTEXT.md` / `AGENTS.md` / `INDEX.md`, and `gateDocParity.test.ts` now reads `AGENTS.md`. All changes are #1129's own diff for this concern. No enforced check is disabled. Rotates `.1190` to `docs/archive/log/LOG-rotate-1190-for-1205.md`. Label `2026.07-unified.1205`. PRIVATE_MODE stays.
-## 2026-11-27 — Delete unused cinematic landing, the design-variant board and the `/forge-preview` page (`.1204`)
-
-Split 2 of 5 from #1129 (Merge Steward asked for one concern per PR). `CinematicWww`, `CinematicLogger` and `cinematic.css` had been unmounted since `.957`; they are deleted with their 15 `cine*` strings in `gateEn.ts` and the tests that only pinned them. The generated eight-variant board (`docs/design/variants/`, `scripts/build-design-variants.mts`, `scripts/design-variants/`) is deleted, and the comments in `sites/www` and `PLAN.md` that pointed at it are trimmed. `app/forge-preview/page.tsx` is gone; `/forge-preview` now permanently redirects to `/` in `next.config.js`, so old links still land, with an `@gate` e2e check. All changes are #1129's own diff for this concern. Rotates `.1189` to `docs/archive/log/LOG-rotate-1189-for-1204.md`. Label `2026.07-unified.1204`. PRIVATE_MODE stays.
 Chronological record of shipped work. Newest first.
 
 **Rotation rule:** keep **≤15 entries** here, and never let the file grow. When over, move the oldest entries (whole `##` sections, order preserved) to `docs/archive/log/` and list the file in [docs/archive/INDEX.md](docs/archive/INDEX.md). Enforced by `src/lib/logBudget.test.ts` — until `.242` it was enforced by nothing, and the file had reached **27 entries / 127KB**.

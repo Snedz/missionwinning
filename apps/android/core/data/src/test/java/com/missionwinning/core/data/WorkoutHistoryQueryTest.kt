@@ -10,7 +10,8 @@ class WorkoutHistoryQueryTest {
     fun completionUsesQualifyingWorkingSetFromTheSavedNonDeletedWorkout() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->
-                sql.executeUpdate("CREATE TABLE workout_logs (id TEXT PRIMARY KEY, deletedAt TEXT, completedAt TEXT)")
+                sql.executeUpdate("CREATE TABLE prefs (`key` TEXT PRIMARY KEY, value TEXT)")
+                sql.executeUpdate("CREATE TABLE workout_logs (id TEXT PRIMARY KEY, deletedAt TEXT, completedAt TEXT, ownerId TEXT)")
                 sql.executeUpdate(
                     """
                     CREATE TABLE set_logs (
@@ -22,8 +23,8 @@ class WorkoutHistoryQueryTest {
                 sql.executeUpdate(
                     """
                     INSERT INTO workout_logs VALUES
-                    ('saved', NULL, '2026-11-28'), ('deleted', '2026-11-29', '2026-11-28'),
-                    ('other', NULL, '2026-11-29')
+                    ('saved', NULL, '2026-11-28', NULL), ('deleted', '2026-11-29', '2026-11-28', NULL),
+                    ('other', NULL, '2026-11-29', NULL), ('private', NULL, '2026-11-30', 'alice')
                     """.trimIndent(),
                 )
                 sql.executeUpdate(
@@ -34,7 +35,8 @@ class WorkoutHistoryQueryTest {
                     ('warmup', 'goblet-squat', 'saved', 2, 'warmup', 10, 15, 'kg'),
                     ('bad-unit', 'goblet-squat', 'saved', 3, 'normal', 10, 100, 'unknown'),
                     ('deleted-set', 'goblet-squat', 'deleted', 0, 'normal', 10, 40, 'kg'),
-                    ('other-set', 'goblet-squat', 'other', 0, 'normal', 10, 45, 'kg')
+                    ('other-set', 'goblet-squat', 'other', 0, 'normal', 10, 45, 'kg'),
+                    ('private-set', 'goblet-squat', 'private', 0, 'normal', 10, 70, 'kg')
                     """.trimIndent(),
                 )
             }
@@ -53,6 +55,11 @@ class WorkoutHistoryQueryTest {
                 assertEquals("other-set", load(null))
                 sql.setInt(2, 12)
                 assertNull(load("saved"))
+                sql.setInt(2, 10)
+                db.createStatement().use { it.executeUpdate("INSERT INTO prefs VALUES ('auth_user_id', 'bob')") }
+                assertEquals("other-set", load(null))
+                db.createStatement().use { it.executeUpdate("UPDATE prefs SET value = 'alice'") }
+                assertEquals("private-set", load(null))
             }
         }
     }
@@ -61,9 +68,10 @@ class WorkoutHistoryQueryTest {
     fun previousSetSkipsDeletedWorkoutAcrossAliasesAndKeepsUnlinkedHistory() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->
-                sql.executeUpdate("CREATE TABLE workout_logs (id TEXT PRIMARY KEY, deletedAt TEXT)")
+                sql.executeUpdate("CREATE TABLE prefs (`key` TEXT PRIMARY KEY, value TEXT)")
+                sql.executeUpdate("CREATE TABLE workout_logs (id TEXT PRIMARY KEY, deletedAt TEXT, ownerId TEXT)")
                 sql.executeUpdate("CREATE TABLE set_logs (id TEXT, exerciseId TEXT, setIndex INTEGER, completedAt TEXT, workoutId TEXT)")
-                sql.executeUpdate("INSERT INTO workout_logs VALUES ('active', NULL), ('deleted', '2026-05-19')")
+                sql.executeUpdate("INSERT INTO workout_logs VALUES ('active', NULL, NULL), ('deleted', '2026-05-19', NULL)")
                 sql.executeUpdate(
                     """
                     INSERT INTO set_logs VALUES

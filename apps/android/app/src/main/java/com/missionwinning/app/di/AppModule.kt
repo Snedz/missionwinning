@@ -93,9 +93,8 @@ object AppModule {
     @Singleton
     fun provideSyncCoordinator(
         db: MwDatabase,
-        api: MobileApiClient,
         syncEngine: SyncEngine,
-    ): SyncCoordinator = SyncCoordinator(db, api, syncEngine)
+    ): SyncCoordinator = SyncCoordinator(db, syncEngine)
 
     @Provides
     @Singleton

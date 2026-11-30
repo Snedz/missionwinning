@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.missionwinning.core.data.AuthRepository
 import com.missionwinning.core.data.MwDatabase
+import com.missionwinning.core.data.WorkoutLogEntity
 import com.missionwinning.core.data.MwRepository
 import com.missionwinning.core.data.SyncEngine
 import com.missionwinning.core.data.TokenStore
@@ -86,6 +87,60 @@ class SyncAccountTest {
             server.close()
             worker.join(6000)
             db.close()
+        }
+    }
+
+    @Test fun cloudHistoryIsNotVisibleAfterSignOut() = runBlocking {
+        SyncFixture().use { f ->
+            f.response = { account, method, url, _ ->
+                if (account == "alice" && method == "GET" && url.startsWith("/api/mobile/sync/workouts?")) {
+                    """{"items":[{"clientId":"alice-workout","workoutName":"Private workout","completedAt":"2026-05-09T00:00:00Z","durationSeconds":1,"setCount":0,"totalVolume":0}]}"""
+                } else "{}"
+            }
+            f.db.dao().insertWorkout(WorkoutLogEntity("guest", "Guest workout", "2026-05-08T00:00:00Z", 1, 0, 0.0, null))
+            f.db.dao().insertWorkout(WorkoutLogEntity("alice-workout", "Private workout", "2026-05-09T00:00:00Z", 1, 0, 0.0, null, syncStatus = "synced", ownerId = ""))
+            val repo = MwRepository.create(f.db)
+            assertEquals(listOf("guest"), repo.recentWorkouts().map { it.id })
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals(listOf("alice-workout", "guest"), repo.recentWorkouts().map { it.id })
+            f.auth.signOut()
+            assertEquals(listOf("guest"), repo.recentWorkouts().map { it.id })
+            f.signIn("bob")
+            f.engine.syncDetailed()
+            assertEquals(listOf("guest"), repo.recentWorkouts().map { it.id })
+            assertEquals(emptyList<String>(), f.paths("bob", "POST").filter { it.endsWith("/sync/workouts") })
+            assertEquals(0, repo.recoverWorkouts("alice"))
+            assertEquals(1, repo.recoverWorkouts("bob"))
+            f.engine.syncDetailed()
+            assertEquals(listOf("/api/mobile/sync/workouts"), f.paths("bob", "POST").filter { it.endsWith("/sync/workouts") })
+            f.auth.signOut()
+            assertEquals(emptyList<String>(), repo.recentWorkouts().map { it.id })
+            f.signIn("alice")
+            assertEquals(listOf("alice-workout"), repo.recentWorkouts().map { it.id })
+        }
+    }
+
+    @Test fun signOutDuringPullLeavesFirstPageAvailableOnNextSignIn() = runBlocking {
+        SyncFixture().use { f ->
+            var interrupt = true
+            f.response = { account, method, url, _ ->
+                if (account == "alice" && method == "GET" && url.startsWith("/api/mobile/sync/workouts?")) {
+                    if (interrupt) {
+                        interrupt = false
+                        runBlocking { f.auth.signOut() }
+                    }
+                    """{"items":[{"clientId":"first","workoutName":"First","completedAt":"2026-05-09T00:00:00Z","updatedAt":"2026-05-09T00:00:00Z","durationSeconds":1,"setCount":0,"totalVolume":0}]}"""
+                } else "{}"
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            val requests = f.paths("alice", "GET").filter { it.startsWith("/api/mobile/sync/workouts?") }
+            assertEquals(2, requests.size)
+            assertEquals(requests[0], requests[1])
+            assertEquals("first", f.db.dao().allWorkouts().single().id)
         }
     }
 
