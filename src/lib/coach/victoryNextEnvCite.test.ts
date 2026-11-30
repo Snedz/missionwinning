@@ -11,7 +11,12 @@ import { adaptPlan } from '@/lib/coach/adapt';
 import { buildCoachContextFromInputs } from '@/lib/coach/contextBuilder';
 import { generateWeek } from '@/lib/coach/planEngine';
 import type { CoachPlan, PlanSession } from '@/lib/coach/types';
+import { loadPlan, savePlan } from '@/lib/coach/storage';
+import { bindStorageOwner } from '@/lib/storage/athleteLocalState';
+import { STORAGE_KEYS } from '@/lib/storage/keys';
+import { __resetForTests as resetStorage, writeJson } from '@/lib/storage/safeStorage';
 import {
+  adaptPlanAfterFinishedLog,
   didAdaptWriteNextEnvFromLog,
   VICTORY_NEXT_ENV_CITE_DEFAULT,
 } from '@/lib/coach/victoryNextEnvCite';
@@ -42,6 +47,57 @@ function plan(sessions: PlanSession[], revision = 1): CoachPlan {
     sessions,
   };
 }
+
+test('a Monday finish only reconciles matching completions in a cached prior account week', () => {
+  resetStorage();
+  try {
+    bindStorageOwner('athlete');
+    writeJson(STORAGE_KEYS.coachAccountWeek, {
+      userId: 'athlete',
+      week: { timezone: 'Pacific/Kiritimati', weekStart: '2026-07-06' },
+    });
+    const first = session({
+      id: 'a',
+      dayOffset: 0,
+      focusGroups: ['Legs', 'Core'],
+      exercises: [{ exerciseId: 'squats', sets: 3, reps: 10, weight: 72.5, whyKey: 'test' }],
+    });
+    const before = plan([first, session({ id: 'b', dayOffset: 2 }), session({ id: 'c', dayOffset: 4 })]);
+    savePlan(before);
+    const monday: CompletedWorkoutLog = {
+      id: 'monday',
+      workoutName: 'Squat',
+      startedAt: '2026-07-12T12:00:00Z',
+      completedAt: '2026-07-12T13:00:00Z',
+      durationSeconds: 3600,
+      exercises: [{ exerciseId: 'squats', sets: [{ reps: 10, weight: 72.5 }] }],
+      totalVolume: 725,
+    };
+    assert.deepEqual(adaptPlanAfterFinishedLog({ historyAfter: [monday], today: '2026-07-13' }), {
+      plan: before,
+      wroteNextEnv: false,
+    });
+    assert.deepEqual(loadPlan(), before);
+
+    const sunday = {
+      ...monday,
+      id: 'sunday',
+      startedAt: '2026-07-12T07:00:00Z',
+      completedAt: '2026-07-12T08:00:00Z',
+    };
+    const result = adaptPlanAfterFinishedLog({ historyAfter: [monday, sunday], today: '2026-07-13' });
+    assert.equal(result.wroteNextEnv, false);
+    const reconciled = {
+      ...before,
+      revision: before.revision + 1,
+      sessions: [{ ...first, status: 'done', completedWorkoutId: 'sunday' }, ...before.sessions.slice(1)],
+    };
+    assert.deepEqual(result.plan, reconciled);
+    assert.deepEqual(loadPlan(), reconciled);
+  } finally {
+    resetStorage();
+  }
+});
 
 describe('didAdaptWriteNextEnvFromLog', () => {
   it('false when no prior plan', () => {

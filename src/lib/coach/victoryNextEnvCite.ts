@@ -8,7 +8,7 @@
  */
 
 import type { CompletedWorkoutLog } from '@/types';
-import { adaptPlan, sessionsMateriallyEqual } from '@/lib/coach/adapt';
+import { adaptPlan, reconcileArchivedCompletions, sessionsMateriallyEqual } from '@/lib/coach/adapt';
 import {
   deriveCoachConceptFromSession,
   formatVictoryNextEnvCite,
@@ -23,7 +23,7 @@ import {
 } from '@/lib/coach/storage';
 import type { CoachPlan } from '@/lib/coach/types';
 import { historyForWeek } from '@/lib/workout/startHistoryFrom';
-import { localDateKey, zonedDateKey } from '@/lib/time/localDate';
+import { calendarDaysBetween, localDateKey } from '@/lib/time/localDate';
 import { loggerEventSource } from '@/lib/authPresence';
 import { readAccountCoachWeek } from '@/lib/coachSync';
 import { readStorageOwner } from '@/lib/storage/athleteLocalState';
@@ -101,11 +101,17 @@ export function adaptPlanAfterFinishedLog(input: {
     return { wroteNextEnv: false, plan: existing };
   }
 
-  const base = readLocalCoachContext(historyForWeek(input.historyAfter));
+  const history = historyForWeek(input.historyAfter);
+  const today = input.today ?? accountWeek?.today ?? localDateKey();
+  if (accountWeek && calendarDaysBetween(existing.weekStart, today) >= 7) {
+    const prior = reconcileArchivedCompletions(existing, history, accountWeek.timezone);
+    if (prior !== existing) savePlan(prior);
+    return { wroteNextEnv: false, plan: prior };
+  }
+
+  const base = readLocalCoachContext(history);
   const ctx = { ...base, seedId: base.seedId ?? getOrCreateDeviceId() };
-  const timezone = accountWeek?.timezone;
-  const today = input.today ?? (timezone ? zonedDateKey(new Date(), timezone) : localDateKey());
-  let next = adaptPlan(existing, ctx, today, timezone);
+  let next = adaptPlan(existing, ctx, today, accountWeek?.timezone);
   const wroteNextEnv = didAdaptWriteNextEnvFromLog({
     before: existing,
     after: next,
