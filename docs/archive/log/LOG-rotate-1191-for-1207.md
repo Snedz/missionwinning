@@ -1,4 +1,4 @@
-# LOG rotation for `.1208`
+# LOG rotation for `.1207`
 
 ## 2026-10-22 — repair the stale links in the public repo's live documents (`.1191`)
 

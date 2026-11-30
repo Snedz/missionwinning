@@ -280,9 +280,17 @@ export function ActiveWorkoutPage() {
     null
   );
 
+  const clearPendingMidSessionLoadRecalc = () => {
+    if (loadRecalcTimerRef.current) {
+      clearTimeout(loadRecalcTimerRef.current);
+      loadRecalcTimerRef.current = null;
+    }
+    loadRecalcPendingRef.current = null;
+  };
+
   useEffect(() => {
     return () => {
-      if (loadRecalcTimerRef.current) clearTimeout(loadRecalcTimerRef.current);
+      clearPendingMidSessionLoadRecalc();
     };
   }, []);
   const [readinessBefore, setReadinessBefore] = useState<number | null>(null);
@@ -969,6 +977,7 @@ export function ActiveWorkoutPage() {
             setSetInputs({});
           }}
           onReorder={(fromIndex, toIndex) => {
+            clearPendingMidSessionLoadRecalc();
             reorderExerciseInActive(fromIndex, toIndex);
             setSwapOpenIdx(null);
             setNoteOpenIdx(null);
@@ -1020,6 +1029,7 @@ export function ActiveWorkoutPage() {
               liveDial: dial,
             });
             if (!load) return;
+            clearPendingMidSessionLoadRecalc();
             insertWarmupRampOnExercise(
               exIdx,
               planWarmupRamp({ workWeight: load.weight, units })

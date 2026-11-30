@@ -38,7 +38,17 @@ import { isFreeBeta } from '@/lib/freeBeta';
 export function CoachTodayCard() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { plan, todaySession, loading, locked, generate, needsParq } = useCoachPlan();
+  const {
+    plan,
+    todaySession,
+    loading,
+    locked,
+    generate,
+    needsParq,
+    ctx,
+    applyPlateauSwap,
+    undoPlateauSwap,
+  } = useCoachPlan();
   const startCoachSession = useStartCoachSession();
   const { cta } = useTrainCta(
     { labelKey: 'coachStartSession', defaultLabel: 'Start this session' },
@@ -131,6 +141,10 @@ export function CoachTodayCard() {
               loggedWorkoutCount: weekHistory.length,
               loadZone: bands.ratio === null ? null : bands.zone,
             }}
+            coachCtx={ctx}
+            workoutHistory={weekHistory}
+            onPlateauSwap={(from, to) => !!applyPlateauSwap(from, to)}
+            onPlateauUndo={() => !!undoPlateauSwap()}
           />
         )}
         {plan && !locked && weekDose && weekDose.sessionCount > 0 && (
