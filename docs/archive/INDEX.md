@@ -10,8 +10,18 @@ When adding a doc:
 
 ## Archived (Wave 9)
 
-- [`LOG-rotate-1191-for-1207.md`](docs/archive/log/LOG-rotate-1191-for-1207.md) — rotated by `.1207`, to keep the ≤15 entry budget.
+- [`.1193` Now rotation](CONTEXT-now-1193-for-1224.md) — Now bullet archived for `.1224`.
+- [`.1197` LOG rotation](log/LOG-rotate-1197-for-1224.md) — oldest LOG entry archived for `.1224`.
+- [`.1187` Now rotation](CONTEXT-now-1187-for-1223.md) — Now bullet archived for `.1223`.
+- [`.1196` LOG rotation](log/LOG-rotate-1196-for-1223.md) — oldest LOG entry archived for `.1223`.
+- [`.1183` Now rotation](CONTEXT-now-1183-for-1222.md) — Now bullet archived for `.1222`.
+- [`.1195` LOG rotation](log/LOG-rotate-1195-for-1222.md) — oldest LOG entry archived for `.1222`.
+- [`.1145` Now rotation](CONTEXT-now-1145-for-1221.md) — Now bullets archived for `.1221`.
+- [`.1194` LOG rotation](log/LOG-rotate-1194-for-1221.md) — oldest LOG entry archived for `.1221`.
+- [`LOG-rotate-1193-for-1208.md`](log/LOG-rotate-1193-for-1208.md) — LOG entry rotated for `.1208` (`.1191` already on `master` from `.1207`).
+- [`.1144` large history](CONTEXT-now-1144-history.md) — Now bullet rotated for `.1208`.
 - [`.1138` Meta tests](CONTEXT-now-1138-meta-tests.md) — Now bullet rotated for `.1206`.
+- [`.1191` stale doc links](log/LOG-rotate-1191-for-1207.md) — LOG entry rotated for `.1207`.
 - [`.1185` landing fallback](log/LOG-rotate-1185-for-1206.md) — LOG entry rotated for `.1206`.
 - [`CONTEXT-now-1141-set-row.md`](docs/archive/CONTEXT-now-1141-set-row.md) — `.1205` rotated the `.1141` Train set row Now bullet.
 - [`LOG-rotate-1190-for-1205.md`](docs/archive/log/LOG-rotate-1190-for-1205.md) — rotated by `.1205`, to keep the <=15 entry budget.

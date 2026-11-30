@@ -6,6 +6,8 @@ export type VolumeDisplay = {
   value: string;
   /** Unit line under the number (kg, lbs, or "reps" for BW-only work). */
   unit: string;
+  /** Accessible single line — always a space before the unit word. */
+  label: string;
 };
 
 export function formatWorkoutVolumeDisplay(
@@ -15,9 +17,11 @@ export function formatWorkoutVolumeDisplay(
   formatNumber: (n: number) => string
 ): VolumeDisplay {
   if (totalVolume <= 0 && totalReps > 0) {
-    return { value: formatNumber(totalReps), unit: 'reps' };
+    const value = formatNumber(totalReps);
+    return { value, unit: 'reps', label: `${value} reps` };
   }
-  return { value: formatNumber(totalVolume), unit: unitLabel };
+  const value = formatNumber(totalVolume);
+  return { value, unit: unitLabel, label: `${value} ${unitLabel}` };
 }
 
 /** Sum working-set reps from a completed log (for BW volume display). */

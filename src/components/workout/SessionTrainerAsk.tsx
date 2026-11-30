@@ -7,6 +7,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCoachApiReachable } from '@/hooks/useCoachApiReachable';
 import type { SetKind, SetRowType } from '@/types';
 
 export type TrainerAskFacts = {
@@ -32,6 +33,7 @@ export function SessionTrainerAsk({
   rulesLine: string;
 }) {
   const { t } = useTranslation();
+  const coachApiReachable = useCoachApiReachable();
   const fieldId = useId();
   const [question, setQuestion] = useState('');
   const [reply, setReply] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function SessionTrainerAsk({
 
   async function onAsk(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (!coachApiReachable || pending) return;
     setPending(true);
     try {
       const res = await fetch('/api/coach/trainer', {
@@ -71,6 +73,8 @@ export function SessionTrainerAsk({
       setPending(false);
     }
   }
+
+  if (!coachApiReachable) return null;
 
   return (
     <form className="house-trainer-ask" data-testid="trainer-ask" onSubmit={onAsk}>
