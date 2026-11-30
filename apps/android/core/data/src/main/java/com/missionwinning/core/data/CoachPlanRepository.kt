@@ -1,5 +1,6 @@
 package com.missionwinning.core.data
 
+import androidx.room.withTransaction
 import com.missionwinning.core.network.CoachPlanResponseDto
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.TrainerAskRequestDto
@@ -62,8 +63,13 @@ class CoachPlanRepository(
         return demo
     }
 
-    suspend fun markSessionDone(sessionId: String, workoutId: String): CoachPlanResponseDto {
-        val current = ensureCoachPlan(preferNetwork = false)
+    suspend fun markSessionDone(sessionId: String, workoutId: String, planWeekStart: String?) {
+        if (planWeekStart.isNullOrBlank()) return
+        val cached = dao.getCoachPlan() ?: return
+        val current = json.decodeFromString(CoachPlanResponseDto.serializer(), cached.json)
+        if (current.plan.weekStart != planWeekStart) return
+        val session = current.plan.sessions.find { it.id == sessionId } ?: return
+        if (session.status == "done") return
         val next = if (api != null && !LocalCoachSeed.isOfflinePlan(current.plan)) {
             api.adaptPlan(current.plan, sessionId).getOrElse {
                 LocalCoachSeed.markDone(current.plan, sessionId)
@@ -71,8 +77,11 @@ class CoachPlanRepository(
         } else {
             LocalCoachSeed.markDone(current.plan, sessionId, workoutId, dao.coachProgressionHistory())
         }
-        savePlanResponse(next)
-        return next
+        db.withTransaction {
+            if (next.plan.weekStart == planWeekStart && dao.getCoachPlan() == cached) {
+                savePlanResponse(next)
+            }
+        }
     }
 
     suspend fun forceReseedPlan(): CoachPlanResponseDto {
