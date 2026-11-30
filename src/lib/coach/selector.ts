@@ -120,6 +120,7 @@ export function planExerciseForSession(ex: Exercise, kind: SplitDay['kind'], ctx
   return {
     exerciseId: ex.id,
     ...nextTargets(ex.id, ctx.history, ctx.units, ctx.goalId, ctx.experience, ctx.loadZone),
+    weightUnits: ctx.units,
   };
 }
 

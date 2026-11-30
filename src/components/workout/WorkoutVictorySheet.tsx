@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Share2 } from 'lucide-react';
@@ -75,6 +76,13 @@ import {
   filterVictorySecondaryLinksForPublicLogger,
   shouldCoerceVictoryNavForPublicLogger,
 } from '@/lib/workout/victoryUngatedNav';
+
+const VictoryNextTargets = dynamic(
+  () => import('@/components/workout/VictoryNextTargets')
+    .then((m) => m.VictoryNextTargets)
+    .catch(() => () => null),
+  { ssr: false }
+);
 
 type Props = {
   open: boolean;
@@ -280,7 +288,7 @@ export function WorkoutVictorySheet({
     <>
       {summary.bodyDelta ? <VictoryBodyDeltaStrip bodyDelta={summary.bodyDelta} /> : null}
       {debrief && <SessionDebriefCard debrief={debrief} fragments={fragments} />}
-      {summary.progressionInsight ? (
+      {summary.nextCoachPlan === undefined && summary.progressionInsight ? (
         <p className="text-center text-sm text-muted-foreground px-2 leading-relaxed">
           {t(progressionInsightKey(summary.progressionInsight), {
             step: summary.progressionInsight.step,
@@ -373,6 +381,10 @@ export function WorkoutVictorySheet({
         />
 
         <VictoryVsLastLifts lifts={vsLastLifts} />
+
+        {open && finishedLog && summary.nextCoachPlan !== undefined ? (
+          <VictoryNextTargets log={finishedLog} history={workoutHistory} plan={summary.nextCoachPlan} />
+        ) : null}
 
         {workoutId ? (
           <VictoryDiaryLine
