@@ -1,12 +1,8 @@
 # Mission Winning — Development Log
 
-## 2026-11-30 — CSV import undo stores addedIds only (`.1210`)
-
-`workoutImportUndo` no longer snapshots full `previousHistory` into `localStorage`. A batch records `addedIds` from the import merge; `undoLastWorkoutImport` reads current `workoutHistory` and drops only those IDs so workouts logged after the import remain. Legacy full-history batches are discarded on peek. Unit test pins post-import log survival. Label `2026.07-unified.1210`. PRIVATE_MODE stays.
-
 ## 2026-11-30 — Strong & Hevy CSV import preview, undo, extended Strong header (`.1209`)
 
-Client-side Strong (`set-table-b`) and Hevy (`set-table-a`) workout CSV import on Account and History: auto-detect, preview with source label, date range, matched/custom exercise counts, confirm merge, and **undo last workout import** (one batch; Hevy body-measurement imports do not surface undo). Strong’s extended export columns (Workout Notes, Seconds, no Weight Unit) parse without losing sets. Synced with `master` at `.1208` (#1153/#1154). Rotates `.1206` LOG entry to `docs/archive/log/LOG-rotate-1206-for-1209.md` and `.1145` Now bullet to `docs/archive/CONTEXT-now-1145-vs-last.md`. Label `2026.07-unified.1209`. PRIVATE_MODE stays.
+Client-side Strong (`set-table-b`) and Hevy (`set-table-a`) workout CSV import on Account and History: auto-detect, preview with source label, date range, matched/custom exercise counts, confirm merge, and **undo last workout import** (one batch; Hevy body-measurement imports do not surface undo). Strong’s extended export columns (Workout Notes, Seconds, no Weight Unit) parse without losing sets. Undo stores **`addedIds` only** (not a full `workoutHistory` snapshot); `undoLastWorkoutImport` filters current history so workouts logged after the import survive and `localStorage` stays small; legacy full-history undo batches are discarded on peek. Unit test pins post-import log survival. Synced with `master` at `.1208` (#1153/#1154). Rotates `.1206` LOG entry to `docs/archive/log/LOG-rotate-1206-for-1209.md` and `.1145` Now bullet to `docs/archive/CONTEXT-now-1145-vs-last.md`. Label `2026.07-unified.1209`. PRIVATE_MODE stays.
 
 ## 2026-11-29 — Mid-session Coach load swap recalculates rep targets (`.1208`)
 
