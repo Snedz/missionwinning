@@ -24,11 +24,31 @@ export function loadPlan(): CoachPlan | null {
   return readJson<CoachPlan | null>(COACH_PLAN_KEY, null);
 }
 
+export function resolveCoachWeek(
+  userId: string | null | undefined,
+  accountWeekStart: string | undefined,
+  deviceWeekStart: string,
+): string | undefined {
+  return userId === null ? deviceWeekStart : accountWeekStart;
+}
+
 export function savePlan(plan: CoachPlan): void {
+  const current = loadPlan();
+  if (current && current.weekStart !== plan.weekStart) archivePlan(current);
   writeJson(COACH_PLAN_KEY, plan);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('mw-coach-plan-changed'));
   }
+}
+
+export function loadArchivedPlan(weekStart: string): CoachPlan | null {
+  return readJson<Record<string, CoachPlan>>(STORAGE_KEYS.coachPlanArchive, {})[weekStart] ?? null;
+}
+
+export function archivePlan(plan: CoachPlan): void {
+  const archive = readJson<Record<string, CoachPlan>>(STORAGE_KEYS.coachPlanArchive, {});
+  if ((archive[plan.weekStart]?.revision ?? -1) > plan.revision) return;
+  writeJson(STORAGE_KEYS.coachPlanArchive, { ...archive, [plan.weekStart]: plan });
 }
 
 export function clearPlan(): void {

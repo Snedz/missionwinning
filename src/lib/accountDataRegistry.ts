@@ -39,6 +39,8 @@ export const EXPORT_TABLES: readonly ExportTableSpec[] = [
   { table: 'routines', match: 'user_id' },
   { table: 'custom_exercises', match: 'user_id' },
   { table: 'mobile_user_prefs', match: 'user_id' },
+  { table: 'coach_account_timezone', match: 'user_id' },
+  { table: 'coach_plan_history', match: 'user_id' },
   { table: 'crypto_payment_intents', match: 'user_id' },
   { table: 'wearable_connections', match: 'user_id', redact: ['access_token', 'refresh_token'] },
   { table: 'wearable_samples', match: 'user_id' },

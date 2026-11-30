@@ -14,7 +14,7 @@ const PHASE_RANK: Record<JourneyPhase, number> = {
   commissioned: 3,
 };
 
-import { loadPlan, isTasterUsed, markTasterUsed, savePlan } from '@/lib/coach/storage';
+import { archivePlan, loadPlan, isTasterUsed, markTasterUsed, savePlan } from '@/lib/coach/storage';
 import { I18N_LANG_KEY, STORAGE_KEYS } from '@/lib/storage/keys';
 import { readRaw, remove, writeRaw } from '@/lib/storage/safeStorage';
 import { mergeCoachPlans } from '@/lib/coachSync';
@@ -88,7 +88,8 @@ function applyProfileFieldsToLocal(profile: CloudProfileSlice): void {
   }
   if (profile.coach_plan && typeof profile.coach_plan === 'object') {
     const local = loadPlan();
-    const merged = mergeCoachPlans(local, profile.coach_plan as CoachPlan);
+    const merged = mergeCoachPlans(local, profile.coach_plan);
+    if (local && local.weekStart !== profile.coach_plan.weekStart) archivePlan(profile.coach_plan);
     if (merged) savePlan(merged);
   }
 }

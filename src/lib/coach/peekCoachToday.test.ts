@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { peekCoachToday } from './peekCoachToday.ts';
-import { clearPlan, savePlan } from './storage.ts';
+import { clearPlan, loadArchivedPlan, loadPlan, resolveCoachWeek, savePlan } from './storage.ts';
 import { currentWeekStart, todayDayOffset } from './splitPlanner.ts';
 import type { CoachPlan } from './types.ts';
 
@@ -69,6 +69,36 @@ function planWithToday(status: 'planned' | 'done'): CoachPlan {
     ],
   };
 }
+
+describe('cached Coach week', () => {
+  it('waits for account authority offline and keeps the cached week', () => {
+    const restore = installStorage();
+    try {
+      const old = { ...planWithToday('done'), weekStart: '2026-07-06' };
+      savePlan(old);
+      assert.equal(resolveCoachWeek('athlete', undefined, '2026-07-13'), undefined);
+      assert.deepEqual(loadPlan(), old);
+      assert.equal(resolveCoachWeek('athlete', '2026-07-06', '2026-07-13'), '2026-07-06');
+      assert.equal(resolveCoachWeek(null, undefined, '2026-07-13'), '2026-07-13');
+    } finally {
+      restore();
+    }
+  });
+
+  it('archives the completed week and all its prescriptions when saving the new week', () => {
+    const restore = installStorage();
+    try {
+      const old = { ...planWithToday('done'), weekStart: '2026-07-06' };
+      const next = { ...planWithToday('planned'), weekStart: '2026-07-13' };
+      savePlan(old);
+      savePlan(next);
+      assert.deepEqual(loadPlan(), next);
+      assert.deepEqual(loadArchivedPlan(old.weekStart), old);
+    } finally {
+      restore();
+    }
+  });
+});
 
 describe('peekCoachToday', () => {
   let uninstall: () => void;

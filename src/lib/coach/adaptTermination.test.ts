@@ -130,6 +130,7 @@ describe('the cycle it protects', () => {
       'adaptPlan received weekStart as `today`, so the coach believed every day was Monday: ' +
         'missed sessions were never marked, and the low-readiness swap hit the wrong day'
     );
-    assert.match(src, /adaptPlan\([^)]*localDateKey\(\)\)/);
+    assert.match(src, /const today = accountWeek\?\.today \?\? localDateKey\(\)/);
+    assert.match(src, /adaptPlan\(existing, ctx, today,/);
   });
 });

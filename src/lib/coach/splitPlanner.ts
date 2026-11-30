@@ -2,7 +2,7 @@ import type { MuscleGroup } from '@/lib/muscleGroups';
 import { MAJOR_GROUPS } from '@/lib/muscleGroups';
 import type { SplitDay } from '@/lib/coach/types';
 import type { LoadZone } from '@/lib/coach/load';
-import { localWeekKey } from '@/lib/time/localDate';
+import { calendarDaysBetween, localDateKey, localWeekKey } from '@/lib/time/localDate';
 
 /** Signals `chooseSplit` may use to swap a strength day for recovery. */
 export type FatigueSignals = {
@@ -291,10 +291,7 @@ export function currentWeekStart(): string {
 }
 
 export function todayDayOffset(weekStart: string, todayIso?: string): number {
-  const start = new Date(`${weekStart}T12:00:00`);
-  const now = todayIso ? new Date(`${todayIso}T12:00:00`) : new Date();
-  now.setHours(12, 0, 0, 0);
-  const diff = Math.floor((now.getTime() - start.getTime()) / 86400000);
+  const diff = calendarDaysBetween(weekStart, todayIso ?? localDateKey());
   return Math.max(0, Math.min(6, diff));
 }
 
@@ -304,10 +301,7 @@ export function todayDayOffset(weekStart: string, todayIso?: string): number {
  * materialise a full Mon–Sun pattern. Inside the week, past days are skipped.
  */
 export function scheduleFromOffset(weekStart: string, todayIso: string): number {
-  const start = new Date(`${weekStart}T12:00:00`);
-  const now = new Date(`${todayIso}T12:00:00`);
-  now.setHours(12, 0, 0, 0);
-  const diff = Math.floor((now.getTime() - start.getTime()) / 86400000);
+  const diff = calendarDaysBetween(weekStart, todayIso);
   if (diff < 0 || diff > 6) return 0;
   return diff;
 }

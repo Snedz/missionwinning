@@ -5,7 +5,47 @@ import type { CompletedWorkoutLog } from '@/types';
 import { buildCoachContextFromInputs } from '@/lib/coach/contextBuilder';
 import { equipmentMatches } from '@/lib/coach/equipment';
 import { generateWeek } from '@/lib/coach/planEngine';
-import { adaptPlan, adaptForEquipmentChange, regenerateFutureSessions, sessionsMateriallyEqual } from '@/lib/coach/adapt';
+import type { PlanSession } from '@/lib/coach/types';
+import { adaptPlan, adaptForEquipmentChange, markSessionsFromExternalWorkouts, regenerateFutureSessions, sessionsMateriallyEqual } from '@/lib/coach/adapt';
+
+describe('account-week workout matching', () => {
+  const week = '2026-07-06';
+  const timezone = 'Pacific/Kiritimati';
+  const exercise = getExerciseById('squats')!;
+  const ctx = buildCoachContextFromInputs({ history: [], daysPerWeek: 3 });
+  const base = generateWeek(ctx, week, 1, week);
+  const first: PlanSession = {
+    ...base.sessions[0]!,
+    dayOffset: 0,
+    status: 'planned' as const,
+    focusGroups: ['Legs', 'Core'],
+    exercises: [{ exerciseId: exercise.id, sets: 3, reps: 10, weight: 72.5, whyKey: 'test' }],
+  };
+  const plan = { ...base, sessions: [first, { ...first, id: 'second', dayOffset: 2 }] };
+  const workout: CompletedWorkoutLog = {
+    id: 'workout',
+    workoutName: 'Squat',
+    startedAt: '2026-07-05T12:05:00Z',
+    completedAt: '2026-07-05T13:05:00Z',
+    durationSeconds: 3600,
+    exercises: [{ exerciseId: exercise.id, sets: [{ reps: 10, weight: 72.5 }] }],
+    totalVolume: 725,
+  };
+
+  it('keeps a Sunday draft completed on Monday in History but does not complete the new assignment', () => {
+    const sundayDraft = { ...workout, startedAt: '2026-07-05T09:55:00Z' };
+    assert.equal(markSessionsFromExternalWorkouts(plan, [sundayDraft], week, timezone), plan);
+  });
+
+  it('completes a same-week assignment once and keeps personalized weight', () => {
+    const history = [workout];
+    const once = markSessionsFromExternalWorkouts(plan, history, week, timezone);
+    const retry = markSessionsFromExternalWorkouts(once, history, week, timezone);
+    assert.deepEqual(once.sessions.map((session) => session.status), ['done', 'planned']);
+    assert.deepEqual(retry.sessions, once.sessions);
+    assert.equal(retry.sessions[0]!.exercises[0]!.weight, 72.5);
+  });
+});
 
 describe('adaptPlan', () => {
   /*

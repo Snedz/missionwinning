@@ -21,6 +21,8 @@ import { currentWeekStart, todayDayOffset } from '@/lib/coach/splitPlanner';
 import { localDateKey } from '@/lib/time/localDate';
 import {
   loadPlan,
+  loadArchivedPlan,
+  resolveCoachWeek,
   savePlan,
   isTasterUsed,
   markTasterUsed,
@@ -30,10 +32,11 @@ import type { CoachPlan } from '@/lib/coach/types';
 import { adjustTodaySession, type SessionConstraint } from '@/lib/coach/adjust';
 import { applyPlateauSwapInPlan, undoLastPlateauSwapInPlan } from '@/lib/coach/plateauSwap';
 import { swapExerciseInPlan } from '@/lib/workout/garageSwap';
-import { scheduleCoachPush } from '@/lib/coachSync';
+import { COACH_ACCOUNT_WEEK_CHANGED, readAccountCoachWeek, requestAccountCoachWeek, scheduleCoachPush } from '@/lib/coachSync';
+import { readStorageOwner } from '@/lib/storage/athleteLocalState';
 import { hasParqScreen } from '@/lib/journey/parqIntake';
 
-export function useCoachPlan() {
+export function useCoachPlan(openCoach = false) {
   const history = useWorkoutStore((s) => s.workoutHistory);
   const { premium, loading: premiumLoading } = usePremium();
   const [plan, setPlan] = useState<CoachPlan | null>(() =>
@@ -42,7 +45,11 @@ export function useCoachPlan() {
   const [loading, setLoading] = useState(() =>
     typeof window !== 'undefined' ? !loadPlan() : true
   );
-  const [userId, setUserId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null | undefined>(
+    () => process.env.NEXT_PUBLIC_SUPABASE_URL ? undefined : null
+  );
+  const [, setAccountWeek] = useState<ReturnType<typeof readAccountCoachWeek>>(null);
+  const accountWeek = userId ? readAccountCoachWeek(userId) : null;
   const [needsParq, setNeedsParq] = useState(
     () => typeof window !== 'undefined' && !hasParqScreen()
   );
@@ -50,8 +57,10 @@ export function useCoachPlan() {
     typeof window !== 'undefined' ? loadStartHistoryFrom() : null
   );
 
-  const weekStart = currentWeekStart();
-  const todayOffset = todayDayOffset(weekStart);
+  const today = accountWeek?.today ?? localDateKey();
+  const resolvedWeek = resolveCoachWeek(userId, accountWeek?.weekStart, currentWeekStart());
+  const weekStart = resolvedWeek ?? plan?.weekStart ?? currentWeekStart();
+  const todayOffset = todayDayOffset(weekStart, today);
   const tasterUsed = isTasterUsed();
 
   const ctx = useMemo(() => {
@@ -65,9 +74,13 @@ export function useCoachPlan() {
 
   const refresh = useCallback(async (isCurrent: () => boolean) => {
     let existing = loadPlan();
+    if (!resolvedWeek) {
+      setPlan(existing);
+      return;
+    }
 
     if (!existing) {
-      existing = generateWeek(ctx, weekStart, 1);
+      existing = loadArchivedPlan(weekStart) ?? generateWeek(ctx, weekStart, 1, today);
       if (!tasterUsed) markTasterUsed();
       savePlan(existing);
       scheduleCoachPush();
@@ -78,7 +91,7 @@ export function useCoachPlan() {
     }
 
     if (existing.weekStart !== weekStart) {
-      const next = generateWeek(ctx, weekStart, existing.revision + 1);
+      const next = loadArchivedPlan(weekStart) ?? generateWeek(ctx, weekStart, existing.revision + 1, today);
       if (!tasterUsed) markTasterUsed();
       savePlan(next);
       scheduleCoachPush();
@@ -102,7 +115,7 @@ export function useCoachPlan() {
      * `todayOffset` above was already derived from the real clock and used three
      * lines down — the date was in scope the whole time.
      */
-    const adapted = adaptPlan(existing, ctx, localDateKey());
+    const adapted = adaptPlan(existing, ctx, today, accountWeek?.timezone);
     const fatigued = premium && ctx.bodyScores.strain >= 70 && todayOffset < 6
       ? regenerateFutureSessions(adapted, ctx, todayOffset)
       : adapted;
@@ -119,19 +132,45 @@ export function useCoachPlan() {
       scheduleCoachPush();
     }
     setPlan(next);
-  }, [ctx, weekStart, premium, tasterUsed, todayOffset]);
+  }, [ctx, weekStart, premium, tasterUsed, todayOffset, resolvedWeek, today, accountWeek?.timezone]);
 
   useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+    let unsubscribe: (() => void) | undefined;
     let cancelled = false;
-    void loadSupabase().then(({ supabase }) =>
-      supabase.auth.getUser().then(({ data }) => {
-        if (!cancelled) setUserId(data.user?.id ?? null);
-      })
-    );
+    void loadSupabase().then(({ supabase }) => {
+      if (cancelled) return;
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        const id = session?.user.id ?? (event === 'SIGNED_OUT' ? null : readStorageOwner());
+        setUserId(id);
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    });
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    const sync = () => setAccountWeek(readAccountCoachWeek(userId));
+    const reconcile = () => {
+      if (openCoach && navigator.onLine && document.visibilityState === 'visible') {
+        requestAccountCoachWeek(userId);
+      }
+    };
+    sync();
+    reconcile();
+    window.addEventListener(COACH_ACCOUNT_WEEK_CHANGED, sync);
+    window.addEventListener('online', reconcile);
+    document.addEventListener('visibilitychange', reconcile);
+    return () => {
+      window.removeEventListener(COACH_ACCOUNT_WEEK_CHANGED, sync);
+      window.removeEventListener('online', reconcile);
+      document.removeEventListener('visibilitychange', reconcile);
+    };
+  }, [userId, openCoach]);
 
   useEffect(() => {
     const sync = () => setStartFrom(loadStartHistoryFrom());
@@ -169,6 +208,7 @@ export function useCoachPlan() {
   }, [refresh]);
 
   const generate = useCallback(() => {
+    if (!resolvedWeek) return null;
     if (!hasParqScreen()) {
       setNeedsParq(true);
       return null;
@@ -179,14 +219,14 @@ export function useCoachPlan() {
       track('coach_taster_locked');
       return null;
     }
-    const next = generateWeek(ctx, weekStart, (plan?.revision ?? 0) + 1);
+    const next = generateWeek(ctx, weekStart, (plan?.revision ?? 0) + 1, today);
     if (!tasterUsed) markTasterUsed();
     savePlan(next);
     scheduleCoachPush();
     setPlan(next);
     track('coach_week_generated', { weekStart, premium: !!premium, manual: true });
     return next;
-  }, [ctx, weekStart, plan, premium, tasterUsed]);
+  }, [ctx, weekStart, plan, premium, tasterUsed, resolvedWeek, today]);
 
   const todaySession =
     plan?.weekStart === weekStart

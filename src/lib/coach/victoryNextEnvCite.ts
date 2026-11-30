@@ -23,7 +23,10 @@ import {
 } from '@/lib/coach/storage';
 import type { CoachPlan } from '@/lib/coach/types';
 import { historyForWeek } from '@/lib/workout/startHistoryFrom';
-import { localDateKey } from '@/lib/time/localDate';
+import { localDateKey, zonedDateKey } from '@/lib/time/localDate';
+import { loggerEventSource } from '@/lib/authPresence';
+import { readAccountCoachWeek } from '@/lib/coachSync';
+import { readStorageOwner } from '@/lib/storage/athleteLocalState';
 
 /** Athlete-facing EN floor — keep plain; Victory i18n may wrap later. */
 export const VICTORY_NEXT_ENV_CITE_DEFAULT =
@@ -92,10 +95,17 @@ export function adaptPlanAfterFinishedLog(input: {
 } {
   const existing = loadPlan();
   if (!existing) return { wroteNextEnv: false, plan: null };
+  const owner = readStorageOwner();
+  const accountWeek = owner ? readAccountCoachWeek(owner) : null;
+  if (!accountWeek && (owner || loggerEventSource() === 'account')) {
+    return { wroteNextEnv: false, plan: existing };
+  }
 
   const base = readLocalCoachContext(historyForWeek(input.historyAfter));
   const ctx = { ...base, seedId: base.seedId ?? getOrCreateDeviceId() };
-  let next = adaptPlan(existing, ctx, input.today ?? localDateKey());
+  const timezone = accountWeek?.timezone;
+  const today = input.today ?? (timezone ? zonedDateKey(new Date(), timezone) : localDateKey());
+  let next = adaptPlan(existing, ctx, today, timezone);
   const wroteNextEnv = didAdaptWriteNextEnvFromLog({
     before: existing,
     after: next,

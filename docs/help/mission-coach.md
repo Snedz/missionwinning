@@ -23,6 +23,10 @@ Choose **Dumbbells** for a plan that uses dumbbells or bodyweight moves that don
 
 Chat on `/coach` is Super Bundle chrome. It does not replace the week.
 
+On the web, Coach starts a new training week on Monday. The first time you open Coach online while signed in, it saves your device's timezone to your account. Your training week stays in that timezone when you travel. Guests use their device's timezone.
+
+If you're signed in and offline, Coach keeps the week already on your device until it can check the account again. Past weeks and workouts are kept. You can finish an older workout draft and save it to History, but it won't mark an assignment in the new week done.
+
 ## Personal trainer
 
 Today, Train, and Coach show a personal trainer card for the set in front of you:
