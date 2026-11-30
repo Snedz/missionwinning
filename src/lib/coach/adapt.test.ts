@@ -53,6 +53,17 @@ describe('account-week workout matching', () => {
     assert.equal(archived.sessions[0]!.exercises[0]!.weight, 72.5);
     assert.equal(reconcileArchivedCompletions(archived, [workout], timezone), archived);
   });
+
+  it('does not assign a compatible log twice when the completed session predates workout IDs', () => {
+    const legacy = { ...plan, sessions: [{ ...first, status: 'done' as const }, plan.sessions[1]!] };
+    assert.equal(reconcileArchivedCompletions(legacy, [workout], timezone), legacy);
+    const unrelated: PlanSession = { ...legacy.sessions[0]!, focusGroups: ['Chest'] };
+    const unmatchedLegacy = {
+      ...legacy,
+      sessions: [unrelated, plan.sessions[1]!],
+    };
+    assert.equal(reconcileArchivedCompletions(unmatchedLegacy, [workout], timezone).sessions[1]!.completedWorkoutId, workout.id);
+  });
 });
 
 describe('adaptPlan', () => {

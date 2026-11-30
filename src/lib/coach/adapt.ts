@@ -82,11 +82,15 @@ export function markSessionsFromExternalWorkouts(
 
   const sessions = plan.sessions.map((s) => ({ ...s }));
   const matched = new Set(sessions.map((session) => session.completedWorkoutId));
+  const legacyCompleted = sessions
+    .filter((session) => session.status === 'done' && !session.completedWorkoutId)
+    .map(sessionMuscleSet);
 
   for (const log of weekLogs) {
     const workoutId = log.clientId ?? log.id;
     if (matched.has(workoutId)) continue;
     const logMuscles = workoutMuscleSet(log);
+    if (legacyCompleted.some((muscles) => overlapRatio(muscles, logMuscles) >= 0.6)) continue;
     let bestIdx = -1;
     let bestRatio = 0;
     for (let i = 0; i < sessions.length; i++) {
