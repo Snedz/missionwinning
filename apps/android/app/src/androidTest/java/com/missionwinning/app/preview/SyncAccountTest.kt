@@ -18,6 +18,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.URI
+import java.net.URLDecoder
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -138,6 +140,46 @@ class SyncAccountTest {
             assertEquals(2, requests.size)
             assertEquals(requests[0], requests[1])
             assertEquals("first", f.db.dao().allWorkouts().single().id)
+        }
+    }
+
+    @Test fun switchingAccountsDoesNotReuseWorkoutRoutineOrCustomCursors() = runBlocking {
+        val epoch = "1970-01-01T00:00:00.000Z"
+        val cursors = mapOf(
+            "workouts" to "2026-05-09T00:00:00.000Z",
+            "routines" to "2026-05-10T00:00:00.000Z",
+            "customs" to "2026-05-11T00:00:00.000Z",
+        )
+        SyncFixture().use { f ->
+            f.response = { account, _, url, _ ->
+                val uri = URI(url)
+                val endpoint = uri.path.substringAfterLast('/')
+                val cursor = cursors[endpoint]
+                if (account == "alice" && cursor != null && uri.query.startsWith("since=$epoch")) {
+                    val item = when (endpoint) {
+                        "workouts" -> """"workoutName":"Alice","completedAt":"$cursor","durationSeconds":1,"setCount":0,"totalVolume":0"""
+                        "routines" -> """"name":"Alice","createdAt":"$cursor""""
+                        else -> """"name":"Alice","equipment":"bodyweight""""
+                    }
+                    """{"items":[{"clientId":"alice-$endpoint","updatedAt":"$cursor",$item}]}"""
+                } else "{}"
+            }
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            f.auth.signOut()
+            f.signIn("bob")
+            f.engine.syncDetailed()
+            f.auth.signOut()
+            f.signIn("alice")
+            f.engine.syncDetailed()
+
+            for ((endpoint, cursor) in cursors) {
+                fun since(account: String) = f.paths(account, "GET")
+                    .filter { it.startsWith("/api/mobile/sync/$endpoint?") }
+                    .map { URLDecoder.decode(it.substringAfter("since=").substringBefore('&'), "UTF-8") }
+                assertEquals(endpoint, listOf(epoch), since("bob"))
+                assertEquals(endpoint, listOf(epoch, cursor), since("alice"))
+            }
         }
     }
 }

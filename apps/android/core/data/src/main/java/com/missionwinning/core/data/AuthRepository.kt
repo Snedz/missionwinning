@@ -31,14 +31,16 @@ class AuthRepository(
     private val tokenStore: TokenStore,
     private val mobileApi: MobileApiClient,
 ) {
-    private val tokenRef = AtomicReference<String?>(null)
+    private val sessionRef = AtomicReference<AuthSession?>(null)
     private val refreshMutex = Mutex()
     private val _state = MutableStateFlow(
         AuthUiSnapshot(configured = authClient.isConfigured),
     )
     val state: StateFlow<AuthUiSnapshot> = _state.asStateFlow()
 
-    fun accessTokenOrNull(): String? = tokenRef.get()
+    fun accessTokenOrNull(): String? = sessionRef.get()?.accessToken
+
+    internal fun sessionForSync(): AuthSession? = sessionRef.get()
 
     internal suspend fun hasStoredSession(): Boolean = tokenStore.load() != null
 
@@ -48,7 +50,7 @@ class AuthRepository(
     suspend fun bootstrap() {
         val session = tokenStore.load()
         if (session == null) {
-            tokenRef.set(null)
+            sessionRef.set(null)
             _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
             return
         }
@@ -71,7 +73,7 @@ class AuthRepository(
 
     suspend fun signOut() = refreshMutex.withLock {
         tokenStore.clear()
-        tokenRef.set(null)
+        sessionRef.set(null)
         _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
     }
 
@@ -81,16 +83,16 @@ class AuthRepository(
      */
     suspend fun ensureFreshAccessToken(): String? = refreshMutex.withLock {
         val current = tokenStore.load() ?: run {
-            tokenRef.set(null)
+            sessionRef.set(null)
             return@withLock null
         }
         if (!current.needsRefresh()) {
-            tokenRef.set(current.accessToken)
+            sessionRef.set(current)
             return@withLock current.accessToken
         }
         val refreshed = authClient.refresh(current.refreshToken).getOrElse { failure ->
             if (failure is CancellationException) throw failure
-            tokenRef.set(null)
+            sessionRef.set(null)
             if (failure is SessionRefreshHttpException && failure.statusCode in setOf(400, 401)) {
                 tokenStore.clear()
                 _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
@@ -119,7 +121,7 @@ class AuthRepository(
     }
 
     private fun applySession(session: AuthSession) {
-        tokenRef.set(session.accessToken.takeUnless { session.isExpired() })
+        sessionRef.set(session.takeUnless { it.isExpired() })
         _state.value = AuthUiSnapshot(
             signedIn = true,
             email = session.email,
