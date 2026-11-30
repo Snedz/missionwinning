@@ -35,6 +35,7 @@
 11. `planVoiceServer.ts` — LLM/rules voice for weekly briefing (used by API route)
 12. `rng.ts` — `mulberry32`, `hashString` (deterministic variety)
 13. `adjust.ts` — free offline “adjust today” (time / bodyweight / avoid group; scales `loadPct`)
+13b. `plateauSwap.ts` — plateau-tip 1-tap swap (equipment-filtered alternatives; open sessions only; undo ledger)
 14. Related: `src/lib/coachChatServer.ts` — premium chat ReAct + retrieve + parse (API `/api/coach/chat`)
 15. Related load math: `src/lib/workout/percentLoad.ts` — e1RM → weight from `loadPct`
 
@@ -79,6 +80,7 @@ Shared client: `src/lib/coach/providerClient.ts` (Groq default, OpenRouter `:fre
 | `coachEvalAdapt.test.ts` | GNT-2 U3: mid-week `adaptPlan` records misses; remaining load does not rise |
 | `coachEvalGear.test.ts` | GNT-2 U4: `generateWeek` programs only catalog ids legal for declared gear |
 | `adapt.test.ts` | Missed, readiness, equipment |
+| `plateauSwap.test.ts` | Plateau candidate pick, equipment filter, week-wide apply + undo |
 | `planVoiceServer.test.ts` | Malformed LLM → rules fallback |
 | `coachGroupLoading.test.ts` | `/coach` client nav is not group Loading; segment loading is house leftover (`.1058`) |
 | `coachFirstPaintSkeleton.test.ts` | Coach first paint is not a plan skeleton; generate still waits until !loading (`.1058`) |
