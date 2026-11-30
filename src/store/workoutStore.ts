@@ -177,6 +177,14 @@ interface WorkoutState {
     exerciseIndex: number,
     ramp: { reps: number; weight: number }[]
   ) => void;
+  /** Recalculate remaining coach targets when load changes mid-session (`.1207`). */
+  applyMidSessionLoadRecalc: (
+    exerciseIndex: number,
+    setIndex: number,
+    newWeight: number,
+    units: UnitsPref,
+    goalId: string
+  ) => void;
   /** Removes one not-yet-completed set (athlete-owned warmup / extra planned). */
   removePlannedSetAt: (exerciseIndex: number, setIndex: number) => void;
   /** Removes the last not-yet-completed set (planned-too-many case). */
@@ -249,6 +257,12 @@ interface WorkoutState {
 
 import { templateSetsToLogged } from '@/lib/workout/workoutTemplate';
 import { materializeTemplates } from '@/lib/workout/materializeProgram';
+import {
+  buildPrescriptionSnapshot,
+  planMidSessionLoadRecalc,
+} from '@/lib/workout/midSessionLoadRecalc';
+import { repRangeForGoal } from '@/lib/coach/progression';
+import { weightStep, type UnitsPref } from '@/lib/units';
 import { applyHistoryNote } from '@/lib/workout/exerciseNote';
 import {
   insertWarmupSets,
@@ -328,20 +342,26 @@ export const useWorkoutStore = create<WorkoutState>()(
           startedAt,
           sessionClock: startSessionClock(startedAt),
           exercises: stripOrphanGroups(
-            resolved.map((ex) =>
-              applyHistoryNote(
+            resolved.map((ex) => {
+              const sets = templateSetsToLogged(ex);
+              return applyHistoryNote(
                 {
                   exerciseId: ex.exerciseId,
-                  sets: templateSetsToLogged(ex),
+                  sets,
                   ...(ex.loadPct != null && ex.loadPct > 0 ? { loadPct: ex.loadPct } : {}),
-                  ...(ex.prescribed ? { prescribed: true } : {}),
+                  ...(ex.prescribed
+                    ? {
+                        prescribed: true,
+                        prescriptionSnapshot: buildPrescriptionSnapshot(sets),
+                      }
+                    : {}),
                   ...(ex.supersetGroup?.trim()
                     ? { supersetGroup: ex.supersetGroup.trim() }
                     : {}),
                 },
                 history
-              )
-            )
+              );
+            })
           ),
         });
         syncActiveFlag(active);
@@ -824,6 +844,39 @@ export const useWorkoutStore = create<WorkoutState>()(
                 ...(lastSet?.side ? { side: lastSet.side } : {}),
               },
             ],
+          };
+          return { activeWorkout: { ...s.activeWorkout, exercises } };
+        });
+      },
+
+      applyMidSessionLoadRecalc: (exerciseIndex, setIndex, newWeight, units, goalId) => {
+        set((s) => {
+          if (!s.activeWorkout) return s;
+          const exercises = [...s.activeWorkout.exercises];
+          const ex = exercises[exerciseIndex];
+          if (!ex?.prescribed) return s;
+
+          const snapshot =
+            ex.prescriptionSnapshot && ex.prescriptionSnapshot.length > 0
+              ? ex.prescriptionSnapshot
+              : buildPrescriptionSnapshot(ex.sets);
+          const range = repRangeForGoal(goalId);
+          const result = planMidSessionLoadRecalc({
+            sets: ex.sets,
+            snapshot,
+            editedSetIdx: setIndex,
+            newWeight,
+            step: weightStep(units),
+            repMin: range.min,
+            repMax: range.max,
+          });
+          if (!result.changed) return s;
+
+          exercises[exerciseIndex] = {
+            ...ex,
+            prescriptionSnapshot: snapshot,
+            sets: result.sets,
+            midLoadRecalcCue: result.cue,
           };
           return { activeWorkout: { ...s.activeWorkout, exercises } };
         });

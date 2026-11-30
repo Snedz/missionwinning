@@ -228,5 +228,8 @@
   "victoryMascotCue": "Session saved.",
   "victorySessionDetails": "Session details",
   "activeRestSkipAriaFinal": "Skip rest — go",
-  "activeRestSkipAriaPlain": "Skip rest"
+  "activeRestSkipAriaPlain": "Skip rest",
+  "activeMidLoadRecalcLighter": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
+  "activeMidLoadRecalcHeavier": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
+  "activeMidLoadRecalcReverted": "Back to Coach load — rep targets restored."
 }

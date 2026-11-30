@@ -228,5 +228,8 @@
   "victoryMascotCue": "Sessão guardada.",
   "victorySessionDetails": "Detalhes da sessão",
   "activeRestSkipAriaFinal": "Saltar descanso — vamos",
-  "activeRestSkipAriaPlain": "Saltar descanso"
+  "activeRestSkipAriaPlain": "Saltar descanso",
+  "activeMidLoadRecalcLighter": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
+  "activeMidLoadRecalcHeavier": "{{newLine}} matches Coach stimulus (was {{anchorLine}}). Remaining targets updated.",
+  "activeMidLoadRecalcReverted": "Back to Coach load — rep targets restored."
 }

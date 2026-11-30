@@ -87,6 +87,7 @@ import {
   setInputKey,
   toggleOpenIdx,
 } from '@/lib/workout/activeWorkoutHelpers';
+import { formatMidLoadRecalcCue } from '@/lib/workout/midSessionLoadRecalcCue';
 import { isPlusLoadExercise } from '@/lib/workout/bodyweightLoad';
 import { resolveSetRowType } from '@/lib/workout/setRowType';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -139,6 +140,7 @@ export function ActiveWorkoutPage() {
   const completeActiveWorkout = useWorkoutStore((s) => s.completeActiveWorkout);
   const addExerciseToActive = useWorkoutStore((s) => s.addExerciseToActive);
   const logSetAndAdvance = useWorkoutStore((s) => s.logSetAndAdvance);
+  const applyMidSessionLoadRecalc = useWorkoutStore((s) => s.applyMidSessionLoadRecalc);
   const rateSet = useWorkoutStore((s) => s.rateSet);
   const rateSetRir = useWorkoutStore((s) => s.rateSetRir);
   const rateSetRpe10 = useWorkoutStore((s) => s.rateSetRpe10);
@@ -430,7 +432,8 @@ export function ActiveWorkoutPage() {
      * prescribed exercise. So editing reps on a coached 3×5 @ 100kg silently
      * rewrote the weight to 0.
      */
-    const set = activeWorkout?.exercises[exIdx]?.sets[setIdx];
+    const exLog = activeWorkout?.exercises[exIdx];
+    const set = exLog?.sets[setIdx];
     const resolved = getSetInput(exIdx, setIdx, set?.reps ?? 10, set?.weight ?? 0);
     setSetInputs((prev) => ({
       ...prev,
@@ -438,6 +441,29 @@ export function ActiveWorkoutPage() {
       // synchronous calls per set and the second must see the first.
       [key]: nextSetInput({ prevManual: prev[key], resolved, field, value }),
     }));
+
+    if (field === 'weight' && exLog?.prescribed && set && !set.completed) {
+      applyMidSessionLoadRecalc(exIdx, setIdx, value, units, goalId);
+      const adjusted = useWorkoutStore.getState().activeWorkout?.exercises[exIdx]?.sets;
+      if (adjusted) {
+        setSetInputs((prev) => {
+          const out = { ...prev };
+          adjusted.forEach((row, i) => {
+            if (row.completed || i === setIdx || row.kind === 'warmup') return;
+            delete out[setInputKey(exIdx, i)];
+          });
+          const row = adjusted[setIdx];
+          const manual = out[key];
+          if (row && !row.completed) {
+            out[key] = {
+              reps: row.reps,
+              weight: manual?.weight ?? value,
+            };
+          }
+          return out;
+        });
+      }
+    }
   };
 
   /**
@@ -462,6 +488,7 @@ export function ActiveWorkoutPage() {
     resolveBarLoaded: (id) => isBarLoadedEquipment(getExerciseById(id)?.equipment),
     resolveInput: getSetInput,
     translateReason: (key, defaultValue) => t(key, { defaultValue }),
+    formatMidLoadCue: (cue) => formatMidLoadRecalcCue(cue, unitLabel, t),
   });
   const dockMode = resolveActiveDockMode({
     restTimerActive,
