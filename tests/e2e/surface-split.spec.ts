@@ -139,6 +139,16 @@ test.describe('Desktop surface @gate', () => {
       localStorage.setItem('mw_mind_checkins', JSON.stringify([
         { date: '2026-11-25', sleep: 3, mood: 3, stress: 3, energy: 3 },
       ]));
+      localStorage.setItem('workout-tracker-storage', JSON.stringify({
+        state: {
+          workoutHistory: [{
+            id: 'prior-workout', workoutName: 'Prior workout', durationSeconds: 60, totalVolume: 0,
+            startedAt: '2026-11-21T10:00:00', completedAt: '2026-11-21T10:01:00',
+            exercises: [{ exerciseId: 'push-ups', sets: [{ reps: 8, weight: 0 }] }],
+          }],
+        },
+        version: 1,
+      }));
       localStorage.setItem('mw_coach_plan', JSON.stringify({
         weekStart: '2026-11-23', revision: 1, daysPerWeek: 3, equipmentProfile: 'full-gym',
         generatedAt: '2026-11-23T12:00:00', contextHash: 'desktop-plateau',
@@ -157,11 +167,12 @@ test.describe('Desktop surface @gate', () => {
     const lift = 'Bench Press';
     await expect(rows).toHaveCount(3);
     const swap = current.getByTestId('plateau-swap-cta').getByRole('button', { name: /^Swap Bench Press/i });
-    const replacement = (await swap.innerText()).split('→')[1]?.trim();
+    await expect(swap).toBeVisible();
+    const [, replacement = ''] = (await swap.innerText()).split('→').map((part) => part.trim());
     expect(replacement).toBeTruthy();
     await swap.click();
     for (const row of [current, upcoming]) {
-      await expect(row.locator('.house-session-lifts')).toContainText(replacement!);
+      await expect(row.locator('.house-session-lifts')).toContainText(replacement);
     }
     await expect(finished.locator('.house-session-lifts')).toContainText(lift);
     await upcoming.getByTestId('plateau-swap-undo').click();
