@@ -38,6 +38,14 @@ class AuthRepository(
 
     fun accessTokenOrNull(): String? = tokenRef.get()
 
+    suspend fun coachAccountWeek(userId: String, deviceTimezone: String) =
+        ensureFreshAccessToken()?.let { token ->
+            val session = tokenStore.load()
+            if (session?.userId == userId && session.accessToken == token) {
+                authClient.coachAccountWeek(token, deviceTimezone).getOrNull()
+            } else null
+        }
+
     val isConfigured: Boolean get() = authClient.isConfigured
 
     /** Load disk session into memory (call from Application onCreate). */

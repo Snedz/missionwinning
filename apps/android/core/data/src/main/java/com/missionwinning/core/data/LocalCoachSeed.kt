@@ -42,9 +42,9 @@ object LocalCoachSeed {
         weightUnit: String = "kg",
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
+        today: LocalDate = now.atZone(zone).toLocalDate(),
     ): CoachPlanResponseDto {
         val equip = normalizeEquipment(equipment)
-        val today = now.atZone(zone).toLocalDate()
         val weekStart = weekStartMonday(today)
         if (!withAdaptDemo) return buildOffline(equip, history, weightUnit, now, today, weekStart)
 

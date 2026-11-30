@@ -96,9 +96,7 @@ class CoachViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _local.update { it.copy(loading = true, message = null) }
-            val plan = repository.ensureCoachPlan(
-                preferNetwork = authRepository.accessTokenOrNull() != null,
-            )
+            val plan = repository.openCoach()
             if (authRepository.accessTokenOrNull() != null) {
                 runCatching { authRepository.refreshPremium() }
             }

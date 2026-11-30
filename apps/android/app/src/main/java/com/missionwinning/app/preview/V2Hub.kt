@@ -108,7 +108,7 @@ internal fun V2Coach(
     val scope = rememberCoroutineScope()
     LaunchedEffect(repository, drafts, change) {
         draft = drafts.load()?.takeIf { it.exercises.isNotEmpty() }
-        plan = repository.ensureCoachPlan(preferNetwork = false).plan
+        plan = repository.openCoach().plan
     }
     V2Theme {
         V2Page(stringResource(R.string.v2_coach), stringResource(R.string.v2_marker_coach)) {
