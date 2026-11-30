@@ -63,7 +63,7 @@ Bring an existing workout CSV (English export) on **Account → Import workout C
 
 ## Change the web app appearance
 
-If your preview has **Account → Appearance**, choose **System** (the default), **Light**, or **Dark**. System follows your device's appearance. The choice stays in this browser; it does not change the Android app or your account on other devices.
+If your preview has **Account → Appearance**, choose **System** (the default), **Light**, or **Dark**. System follows your device's appearance. The choice stays in this browser even after you sign out; it does not change the Android app or your account on other devices.
 
 ## Next steps
 
