@@ -10,7 +10,7 @@ import {
   resolveCoachBossSessionId,
 } from '@/lib/coach/resolveCoachBossSessionId';
 import type { SessionRationaleHints } from '@/lib/coach/sessionRationale';
-import type { PlanSession } from '@/lib/coach/types';
+import type { CoachContext, CoachPlan, PlanSession } from '@/lib/coach/types';
 
 type Props = {
   sessions: PlanSession[];
@@ -25,6 +25,10 @@ type Props = {
   /** sheet — first paint, the one session. week — Show all. */
   mode?: 'week' | 'sheet';
   showWeek?: boolean;
+  plan?: CoachPlan;
+  coachCtx?: CoachContext;
+  onPlateauSwap?: (fromExerciseId: string, toExerciseId: string) => boolean;
+  onPlateauUndo?: () => boolean;
 };
 
 export function CoachPlanSessionGrid({
@@ -35,6 +39,10 @@ export function CoachPlanSessionGrid({
   rationaleHints,
   mode = 'week',
   showWeek = false,
+  plan,
+  coachCtx,
+  onPlateauSwap,
+  onPlateauUndo,
 }: Props) {
   const bossId = resolveCoachBossSessionId(sessions, todayOffset);
   const rows =
@@ -61,6 +69,10 @@ export function CoachPlanSessionGrid({
                 ? (fromId, toId) => onSwapExercise(session.id, fromId, toId)
                 : undefined
             }
+            plan={plan}
+            coachCtx={coachCtx}
+            onPlateauSwap={onPlateauSwap}
+            onPlateauUndo={onPlateauUndo}
           />
         );
       })}

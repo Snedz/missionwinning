@@ -127,6 +127,52 @@ test.describe('Desktop surface @gate', () => {
     await expect(links.getByText('Deleted workout')).toHaveCount(0);
   });
 
+  test('desktop Coach swaps and restores plateaued lifts across the expanded grid', async ({ page }) => {
+    test.skip(process.env.DESKTOP_SHELL_PREVIEW !== 'true', 'Desktop shell preview is off');
+    await page.clock.setFixedTime(new Date('2026-11-25T12:00:00'));
+    await page.evaluate(() => {
+      const session = (id: string, name: string, dayOffset: number, status: 'planned' | 'done') => ({
+        id, name, dayOffset, status, kind: 'strength', estMinutes: 45, focusGroups: ['Chest'],
+        exercises: [{ exerciseId: 'bench-press', sets: 3, reps: 8, weight: 50, whyKey: 'coachWhyPlateauDeload' }],
+      });
+      localStorage.setItem('mw_equipment', 'full-gym');
+      localStorage.setItem('mw_mind_checkins', JSON.stringify([
+        { date: '2026-11-25', sleep: 3, mood: 3, stress: 3, energy: 3 },
+      ]));
+      localStorage.setItem('mw_coach_plan', JSON.stringify({
+        weekStart: '2026-11-23', revision: 1, daysPerWeek: 3, equipmentProfile: 'full-gym',
+        generatedAt: '2026-11-23T12:00:00', contextHash: 'desktop-plateau',
+        sessions: [
+          session('finished', 'Finished session', 0, 'done'),
+          session('current', 'Current session', 2, 'planned'),
+          session('upcoming', 'Upcoming session', 4, 'planned'),
+        ],
+      }));
+    });
+    await page.goto('/coach');
+    const rows = page.locator('.house-session-grid.is-sheet > .house-session');
+    const finished = rows.filter({ hasText: 'Finished session' });
+    const current = rows.filter({ hasText: 'Current session' });
+    const upcoming = rows.filter({ hasText: 'Upcoming session' });
+    const lift = 'Bench Press';
+    await expect(rows).toHaveCount(3);
+    const swap = current.getByTestId('plateau-swap-cta').getByRole('button', { name: /^Swap Bench Press/i });
+    const replacement = (await swap.innerText()).split('→')[1]?.trim();
+    expect(replacement).toBeTruthy();
+    await swap.click();
+    for (const row of [current, upcoming]) {
+      await expect(row.locator('.house-session-lifts')).toContainText(replacement!);
+    }
+    await expect(finished.locator('.house-session-lifts')).toContainText(lift);
+    await upcoming.getByTestId('plateau-swap-undo').click();
+    for (const row of [current, upcoming]) {
+      await expect(row.locator('.house-session-lifts')).toContainText(lift);
+      await expect(row.getByTestId('plateau-swap-undo')).toHaveCount(0);
+    }
+    await page.setViewportSize({ width: 1023, height: 900 });
+    await expect(rows).toHaveCount(1);
+  });
+
   test('Today fills the column instead of a phone measure', async ({ page }) => {
     await page.goto('/log');
     const shell = todayDesk(page);

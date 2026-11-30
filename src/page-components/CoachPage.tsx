@@ -73,6 +73,8 @@ export function CoachPage({ askExerciseId }: CoachPageProps = {}) {
     todaySession,
     adjustToday,
     swapSessionExercise,
+    applyPlateauSwap,
+    undoPlateauSwap,
   } = useCoachPlan();
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -293,6 +295,10 @@ export function CoachPage({ askExerciseId }: CoachPageProps = {}) {
               loggedWorkoutCount: ctx.history.length,
               loadZone: ctx.loadZone ?? null,
             }}
+            coachCtx={ctx}
+            workoutHistory={ctx.history}
+            onPlateauSwap={(from, to) => !!applyPlateauSwap(from, to)}
+            onPlateauUndo={() => !!undoPlateauSwap()}
             onAdjustToday={
               todaySession && todaySession.status !== 'done'
                 ? () => setAdjustOpen(true)
@@ -311,6 +317,10 @@ export function CoachPage({ askExerciseId }: CoachPageProps = {}) {
               loggedWorkoutCount: ctx.history.length,
               loadZone: ctx.loadZone ?? null,
             }}
+            plan={plan}
+            coachCtx={ctx}
+            onPlateauSwap={(from, to) => !!applyPlateauSwap(from, to)}
+            onPlateauUndo={() => !!undoPlateauSwap()}
           />
           <CoachNextDayCite cite={nextDay} plan={plan} hideStart={hideNextDayStart} />
         </div>
@@ -371,6 +381,10 @@ export function CoachPage({ askExerciseId }: CoachPageProps = {}) {
                   loggedWorkoutCount: ctx.history.length,
                   loadZone: ctx.loadZone ?? null,
                 }}
+                coachCtx={ctx}
+                workoutHistory={ctx.history}
+                onPlateauSwap={(from, to) => !!applyPlateauSwap(from, to)}
+                onPlateauUndo={() => !!undoPlateauSwap()}
                 onAdjustToday={
                   todaySession && todaySession.status !== 'done'
                     ? () => setAdjustOpen(true)
@@ -414,6 +428,10 @@ export function CoachPage({ askExerciseId }: CoachPageProps = {}) {
                   loggedWorkoutCount: ctx.history.length,
                   loadZone: ctx.loadZone ?? null,
                 }}
+                plan={plan}
+                coachCtx={ctx}
+                onPlateauSwap={(from, to) => !!applyPlateauSwap(from, to)}
+                onPlateauUndo={() => !!undoPlateauSwap()}
               />
               <CoachVoiceCard plan={plan} bodyScores={ctx.bodyScores} premium={premium} />
               <CoachLoadBand />
