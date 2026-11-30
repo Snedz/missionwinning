@@ -106,7 +106,7 @@ class SupabaseAuthClient(
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    error("Session refresh failed (${resp.code})")
+                    throw SessionRefreshHttpException(resp.code)
                 }
                 val session = json.decodeFromString<SupabaseSessionResponse>(resp.body!!.string())
                 session.toAuthSession(fallbackEmail = "")
@@ -138,6 +138,8 @@ class SupabaseAuthClient(
         )
     }
 }
+
+class SessionRefreshHttpException(val statusCode: Int) : IllegalStateException("Session refresh failed ($statusCode)")
 
 @Serializable
 data class CoachAccountWeek(

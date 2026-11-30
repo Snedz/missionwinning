@@ -3,7 +3,9 @@ package com.missionwinning.core.data
 import com.missionwinning.core.network.AuthSession
 import com.missionwinning.core.network.MobileApiClient
 import com.missionwinning.core.network.PremiumStatusDto
+import com.missionwinning.core.network.SessionRefreshHttpException
 import com.missionwinning.core.network.SupabaseAuthClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,17 +58,7 @@ class AuthRepository(
             _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
             return
         }
-        val live = if (session.needsRefresh()) {
-            authClient.refresh(session.refreshToken).getOrElse {
-                tokenStore.clear()
-                tokenRef.set(null)
-                _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
-                return
-            }.also { tokenStore.save(it) }
-        } else {
-            session
-        }
-        applySession(live)
+        applySession(session)
         refreshPremiumQuietly()
     }
 
@@ -108,12 +100,17 @@ class AuthRepository(
                 tokenRef.set(again.accessToken)
                 return@withLock again.accessToken
             }
-            val refreshed = authClient.refresh(again.refreshToken).getOrElse {
-                tokenStore.clear()
-                tokenRef.set(null)
-                _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
+            val refreshed = authClient.refresh(again.refreshToken).getOrElse { failure ->
+                if (failure is CancellationException) throw failure
+                if (tokenStore.load() != again) return@withLock null
+                if (failure is SessionRefreshHttpException && failure.statusCode in setOf(400, 401)) {
+                    signOut()
+                } else {
+                    tokenRef.set(null)
+                }
                 return@withLock null
             }
+            if (tokenStore.load() != again) return@withLock null
             tokenStore.save(refreshed)
             applySession(refreshed)
             refreshed.accessToken
@@ -137,7 +134,7 @@ class AuthRepository(
     }
 
     private fun applySession(session: AuthSession) {
-        tokenRef.set(session.accessToken)
+        tokenRef.set(session.accessToken.takeUnless { session.isExpired() })
         _state.value = AuthUiSnapshot(
             signedIn = true,
             email = session.email,
