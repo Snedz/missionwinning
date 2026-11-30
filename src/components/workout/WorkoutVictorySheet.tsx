@@ -326,7 +326,7 @@ export function WorkoutVictorySheet({
           feel + stats already push it below 390×844. Dock it. */}
       <DialogContent
         className="victory-lock sm:max-w-md md:max-w-lg xl:max-w-xl flex flex-col border-0 bg-transparent max-h-[90dvh] overflow-hidden p-0 shadow-none"
-        overlayClassName="bg-[hsl(216_20%_5%/0.88)]"
+        overlayClassName="victory-dialog-scrim"
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <div className="mw-house house-victory-portal flex min-h-0 flex-1 flex-col overflow-hidden border-2 border-border bg-card">

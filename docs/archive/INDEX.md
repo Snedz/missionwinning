@@ -10,6 +10,9 @@ When adding a doc:
 
 ## Archived (Wave 9)
 
+- [`LOG-rotate-1193-for-1208.md`](docs/archive/log/LOG-rotate-1193-for-1208.md) — rotated by `.1208`, to keep the ≤15 entry budget.
+- [`CONTEXT-now-1142-icon-rail.md`](docs/archive/CONTEXT-now-1142-icon-rail.md) — `.1208` rotated the `.1142` icon-rail Now bullet.
+- [`LOG-rotate-1191-for-1207.md`](docs/archive/log/LOG-rotate-1191-for-1207.md) — rotated by `.1207`, to keep the ≤15 entry budget.
 - [`.1138` Meta tests](CONTEXT-now-1138-meta-tests.md) — Now bullet rotated for `.1206`.
 - [`.1185` landing fallback](log/LOG-rotate-1185-for-1206.md) — LOG entry rotated for `.1206`.
 - [`CONTEXT-now-1141-set-row.md`](docs/archive/CONTEXT-now-1141-set-row.md) — `.1205` rotated the `.1141` Train set row Now bullet.

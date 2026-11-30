@@ -47,7 +47,7 @@ describe('victoryUngatedNav', () => {
 describe('Session locked modal polish', () => {
   it('Victory sheet uses dark overlay, blocks autofocus, and volume label', () => {
     const sheet = read('src/components/workout/WorkoutVictorySheet.tsx');
-    assert.match(sheet, /overlayClassName="bg-\[hsl\(216_20%_5%\/0\.88\)\]"/);
+    assert.match(sheet, /overlayClassName="victory-dialog-scrim"/);
     assert.match(sheet, /onOpenAutoFocus=\{\(event\) => event\.preventDefault\(\)\}/);
     assert.match(sheet, /kalligator-celebrate\.webp/);
     assert.match(sheet, /onError=\{\(\) => setCelebrateMascotBroken\(true\)\}/);
