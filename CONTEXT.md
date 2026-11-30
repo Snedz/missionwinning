@@ -16,7 +16,7 @@ One screen of truth for any AI tool or human joining cold. Read this, then [AGEN
 
 ---
 
-## Now (2026-11-27 · web `2026.07-unified.1206` · Android `1.24.1`)
+## Now (2026-11-30 · web `2026.07-unified.1207` · Android `1.24.1`)
 > The ONLY "where we are" block in the repo — [ORCHESTRATION.md](ORCHESTRATION.md) points here.
 >
 > **Budget: ≤25 bullets.** Enforced by `src/lib/contextBudget.test.ts`. When over,
@@ -44,6 +44,7 @@ One screen of truth for any AI tool or human joining cold. Read this, then [AGEN
 > | gitleaks | **green — and scanning for the first time.** It had never scanned anything: on a `pull_request` event the action lists the PR's commits, the job declared no `permissions:` block, and it 403'd (`pull_requests=read`) before opening a file. Fixed by a `permissions:` block (`.224` carrying `.255`). It scans **only the PR's own commits**, so commit `8ea3527a`'s real Solana treasury address — scrubbed from the working file, still in history — is out of its scope. That finding stands, deliberately not allowlisted; it was never what made this check red. |
 > | Privacy / security program | **Landed `.778`** — [docs/security/PROGRAM_STATUS.md](docs/security/PROGRAM_STATUS.md). Invite-bound gate, health-bucket, DSAR, territory fail-closed. OTP-without-click can leave a ghost user. Not a cert. |
 
+- **`.1207`:** (`2026.07-unified.1207`) **Scout `/active` P1 fixes** — Ungated Train no longer calls gated coach APIs (`useCoachApiReachable` + hidden Ask); Session locked uses dark scrim, spaced BW volume, no default Note focus, Kalligator fallback, Victory Next stays on `/log`/`/active` while `PRIVATE_MODE` is on. PRIVATE_MODE stays.
 - **`.1206`:** (`2026.07-unified.1206`) **Oldest status and log entries rotated** — `.1138` Now bullet and `.1185` LOG entry moved to `docs/archive/` (#1129's rotation). Split 4 of 5 (concern 5) from #1129. PRIVATE_MODE stays.
 - **`.1205`:** (`2026.07-unified.1205`) **One shared agent contract** — `AGENTS.md` owns the gate list, enforced rules and ship instructions; `CLAUDE.md` is a pointer. `gateDocParity.test.ts` checks `AGENTS.md`. Split 3 of 5 (concern 4) from #1129. PRIVATE_MODE stays.
 - **`.1204`:** (`2026.07-unified.1204`) **Unused cinematic landing and design-variant board deleted** — Cinematic www components, their `cine*` strings, the variant board and its tooling are gone. `/forge-preview` permanently redirects to `/`. Live `LandingPage` / `LandingDoor` unchanged. Split 2 of 5 from #1129. PRIVATE_MODE stays.

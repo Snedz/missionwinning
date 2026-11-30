@@ -68,6 +68,11 @@ import {
 } from '@/lib/workout/victoryReceipt';
 import { topLiftDeltas } from '@/lib/workout/victoryVsLastLifts';
 import { normalizeVictoryDiaryLine } from '@/lib/workout/victoryDiaryLine';
+import { isClientPrivateGateEnabled } from '@/lib/privateGateClientFlag';
+import {
+  coerceVictoryNextActionForPublicLogger,
+  filterVictorySecondaryLinksForPublicLogger,
+} from '@/lib/workout/victoryUngatedNav';
 
 type Props = {
   open: boolean;
@@ -120,9 +125,18 @@ export function WorkoutVictorySheet({
   const [feelSaved, setFeelSaved] = useState(false);
   /** Share ladder full fail only — never cancel. Design review 2A. */
   const [shareFailHint, setShareFailHint] = useState(false);
+  const [celebrateMascotBroken, setCelebrateMascotBroken] = useState(false);
+  const publicGateCoerce = isClientPrivateGateEnabled();
+
+  const victoryNextAction = useMemo(() => {
+    if (!summary?.nextAction) return null;
+    return publicGateCoerce
+      ? coerceVictoryNextActionForPublicLogger(summary.nextAction)
+      : summary.nextAction;
+  }, [publicGateCoerce, summary?.nextAction]);
 
   const secondaryLinks = useMemo(() => {
-    if (!summary?.nextAction) return [];
+    if (!victoryNextAction) return [];
     let proteinLoggedToday = false;
     try {
       const today = localDateKey();
@@ -133,14 +147,17 @@ export function WorkoutVictorySheet({
     } catch {
       proteinLoggedToday = false;
     }
-    return buildVictorySecondaryLinks({
-      primaryHref: summary.nextAction.href,
+    const built = buildVictorySecondaryLinks({
+      primaryHref: victoryNextAction.href,
       proteinLoggedToday,
-      strainDelta: summary.bodyDelta?.strain,
-      workingMuscleGroups: summary.workingMuscleGroups,
+      strainDelta: summary!.bodyDelta?.strain,
+      workingMuscleGroups: summary!.workingMuscleGroups,
       moveSurfaceEnabled: isSurfaceEnabled('move'),
     });
-  }, [summary]);
+    return publicGateCoerce
+      ? filterVictorySecondaryLinksForPublicLogger(built)
+      : built;
+  }, [publicGateCoerce, summary, victoryNextAction]);
 
   const vsLastLifts = useMemo(
     () => (finishedLog ? topLiftDeltas(finishedLog, workoutHistory) : []),
@@ -251,7 +268,7 @@ export function WorkoutVictorySheet({
   };
 
   const showBackTodaySecondary = shouldShowVictoryBackTodaySecondary(
-    summary.nextAction?.href
+    victoryNextAction?.href
   );
 
   const detailsBlock = (
@@ -307,17 +324,29 @@ export function WorkoutVictorySheet({
           once (hero e2e click timeout on an unreachable footer). dvh, not vh.
           The one red Next must not live in the scroll — first-session rewards +
           feel + stats already push it below 390×844. Dock it. */}
-      <DialogContent className="victory-lock sm:max-w-md md:max-w-lg xl:max-w-xl flex flex-col border-0 bg-transparent max-h-[90dvh] overflow-hidden p-0 shadow-none">
+      <DialogContent
+        className="victory-lock sm:max-w-md md:max-w-lg xl:max-w-xl flex flex-col border-0 bg-transparent max-h-[90dvh] overflow-hidden p-0 shadow-none"
+        overlayClassName="bg-[hsl(216_20%_5%/0.88)]"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
         <div className="mw-house house-victory-portal flex min-h-0 flex-1 flex-col overflow-hidden border-2 border-border bg-card">
         <div data-testid="victory-scroll" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
         <DialogHeader className="text-center space-y-3 victory-reveal">
-          <div className="mx-auto relative h-16 w-16 overflow-hidden border-2 border-border bg-card">
+          <div
+            className="mx-auto relative h-16 w-16 overflow-hidden border-2 border-border bg-card"
+            data-testid="victory-mascot"
+          >
             <Image
-              src="/brand/mascot/kalligator-celebrate.webp"
+              src={
+                celebrateMascotBroken
+                  ? '/brand/mascot/kalligator-mark.svg'
+                  : '/brand/mascot/kalligator-celebrate.webp'
+              }
               alt=""
               width={64}
               height={64}
               className="h-full w-full object-cover"
+              onError={() => setCelebrateMascotBroken(true)}
             />
             <span className="sr-only">
               {t('victoryMascotCue', { defaultValue: 'Session saved.' })}
@@ -537,9 +566,9 @@ export function WorkoutVictorySheet({
                   })}
             </p>
           ) : null}
-          {summary.nextAction ? (
+          {victoryNextAction ? (
             <VictoryNextActionStrip
-              nextAction={summary.nextAction}
+              nextAction={victoryNextAction}
               onNavigate={() => onOpenChange(false)}
             />
           ) : (
