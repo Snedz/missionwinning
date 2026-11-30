@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { peekCoachToday, pickCoachToday } from './peekCoachToday.ts';
-import { clearPlan, loadArchivedPlan, loadPlan, resolveCoachWeek, savePlan } from './storage.ts';
+import { archivePlan, clearPlan, loadArchivedPlan, loadPlan, resolveCoachWeek, savePlan } from './storage.ts';
 import { currentWeekStart, todayDayOffset } from './splitPlanner.ts';
 import type { CoachPlan } from './types.ts';
 
@@ -71,6 +71,22 @@ function planWithToday(status: 'planned' | 'done'): CoachPlan {
 }
 
 describe('cached Coach week', () => {
+  it('keeps an existing archive when local completion reconciliation ties its revision', () => {
+    const restore = installStorage();
+    try {
+      const cloud = { ...planWithToday('done'), revision: 2 };
+      cloud.sessions[0]!.completedWorkoutId = 'cloud-workout';
+      const local = { ...planWithToday('done'), revision: 2 };
+      local.sessions[0]!.completedWorkoutId = 'local-workout';
+      archivePlan(cloud);
+      archivePlan(local);
+      assert.deepEqual(loadArchivedPlan(cloud.weekStart), cloud);
+      archivePlan({ ...cloud, revision: 3 });
+      assert.equal(loadArchivedPlan(cloud.weekStart)?.revision, 3);
+    } finally {
+      restore();
+    }
+  });
   it('selects account Monday rather than the preceding device Sunday when traveling', () => {
     const plan = planWithToday('planned');
     plan.weekStart = '2026-07-06';

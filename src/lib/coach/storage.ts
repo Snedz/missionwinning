@@ -51,7 +51,7 @@ export function loadArchivedPlans(): CoachPlan[] {
 
 export function archivePlan(plan: CoachPlan): void {
   const archive = readJson<Record<string, CoachPlan>>(STORAGE_KEYS.coachPlanArchive, {});
-  if ((archive[plan.weekStart]?.revision ?? -1) > plan.revision) return;
+  if ((archive[plan.weekStart]?.revision ?? -1) >= plan.revision) return;
   writeJson(STORAGE_KEYS.coachPlanArchive, { ...archive, [plan.weekStart]: plan });
 }
 
