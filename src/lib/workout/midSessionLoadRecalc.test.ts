@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   buildPrescriptionSnapshot,
   equivalentRepsForLoadChange,
@@ -163,5 +165,17 @@ describe('midSessionLoadSwapActive', () => {
     sets[1]!.weight = 100;
     sets[1]!.reps = 5;
     assert.equal(midSessionLoadSwapActive(sets, snap, 2.5), false);
+  });
+});
+
+describe('load swap cue surface', () => {
+  it('ActiveExerciseCard renders log-console-load-swap-cue on the set-table path', () => {
+    const src = readFileSync(
+      join(import.meta.dirname, '..', '..', 'components', 'workout', 'ActiveExerciseCard.tsx'),
+      'utf8'
+    );
+    assert.match(src, /data-testid="log-console-load-swap-cue"/);
+    assert.match(src, /formatMidLoadRecalcCue/);
+    assert.match(src, /midLoadRecalcCue/);
   });
 });

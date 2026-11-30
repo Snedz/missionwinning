@@ -1,5 +1,9 @@
 # Mission Winning — Development Log
 
+## 2026-11-29 — Load-swap cue on SetLogTable path (`.1208`)
+
+`ActiveExerciseCard` renders `log-console-load-swap-cue` beside the set table (primary Train surface); LogConsole branch kept for compact. Label `2026.07-unified.1208`.
+
 ## 2026-11-29 — Mid-session Coach load swap recalculates rep targets (`.1207`)
 
 When a prescribed Train set's load changes (plates missing, etc.), `midSessionLoadRecalc.ts` scales remaining open-set reps from the frozen prescription using the same `estimate1rm` stimulus model as Coach, clamps to the goal rep range, restores on revert, and never touches completed sets. Store wires it on weight edits; LogConsole shows a one-line cue. Unit tests in `midSessionLoadRecalc.test.ts`. Label `2026.07-unified.1207`. PRIVATE_MODE stays.
