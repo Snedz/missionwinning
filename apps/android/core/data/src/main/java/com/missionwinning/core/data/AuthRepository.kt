@@ -40,6 +40,8 @@ class AuthRepository(
 
     fun accessTokenOrNull(): String? = tokenRef.get()
 
+    internal suspend fun hasStoredSession(): Boolean = tokenStore.load() != null
+
     val isConfigured: Boolean get() = authClient.isConfigured
 
     /** Load disk session into memory (call from Application onCreate). */
