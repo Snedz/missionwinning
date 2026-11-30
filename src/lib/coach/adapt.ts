@@ -106,6 +106,17 @@ export function markSessionsFromExternalWorkouts(
   return { ...plan, sessions };
 }
 
+export function reconcileArchivedCompletions(
+  plan: CoachPlan,
+  history: CompletedWorkoutLog[],
+  timezone: string,
+): CoachPlan {
+  const matched = markSessionsFromExternalWorkouts(plan, history, plan.weekStart, timezone);
+  return matched.sessions.some((session, index) => session.status !== plan.sessions[index]?.status)
+    ? { ...matched, revision: plan.revision + 1 }
+    : plan;
+}
+
 export function adaptPlan(plan: CoachPlan, ctx: CoachContext, today: string, timezone?: string): CoachPlan {
   const weekStart = plan.weekStart;
   const todayOffset = todayDayOffset(weekStart, today);

@@ -16,12 +16,14 @@ import {
   START_HISTORY_FROM_CHANGED,
 } from '@/lib/workout/startHistoryFrom';
 import { generateWeek } from '@/lib/coach/planEngine';
-import { adaptPlan, adaptForEquipmentChange, regenerateFutureSessions } from '@/lib/coach/adapt';
+import { adaptPlan, adaptForEquipmentChange, reconcileArchivedCompletions, regenerateFutureSessions } from '@/lib/coach/adapt';
 import { currentWeekStart, todayDayOffset } from '@/lib/coach/splitPlanner';
 import { localDateKey } from '@/lib/time/localDate';
 import {
   loadPlan,
   loadArchivedPlan,
+  loadArchivedPlans,
+  archivePlan,
   resolveCoachWeek,
   savePlan,
   isTasterUsed,
@@ -77,6 +79,16 @@ export function useCoachPlan(openCoach = false) {
     if (!resolvedWeek) {
       setPlan(existing);
       return;
+    }
+
+    if (accountWeek?.timezone) {
+      const archived = loadArchivedPlans();
+      if (existing && existing.weekStart !== weekStart) archived.push(existing);
+      for (const prior of archived) {
+        if (prior.weekStart >= weekStart) continue;
+        const reconciled = reconcileArchivedCompletions(prior, ctx.history, accountWeek.timezone);
+        if (reconciled !== prior) archivePlan(reconciled);
+      }
     }
 
     if (!existing) {

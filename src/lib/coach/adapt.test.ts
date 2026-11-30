@@ -6,7 +6,7 @@ import { buildCoachContextFromInputs } from '@/lib/coach/contextBuilder';
 import { equipmentMatches } from '@/lib/coach/equipment';
 import { generateWeek } from '@/lib/coach/planEngine';
 import type { PlanSession } from '@/lib/coach/types';
-import { adaptPlan, adaptForEquipmentChange, markSessionsFromExternalWorkouts, regenerateFutureSessions, sessionsMateriallyEqual } from '@/lib/coach/adapt';
+import { adaptPlan, adaptForEquipmentChange, markSessionsFromExternalWorkouts, reconcileArchivedCompletions, regenerateFutureSessions, sessionsMateriallyEqual } from '@/lib/coach/adapt';
 
 describe('account-week workout matching', () => {
   const week = '2026-07-06';
@@ -44,6 +44,14 @@ describe('account-week workout matching', () => {
     assert.deepEqual(once.sessions.map((session) => session.status), ['done', 'planned']);
     assert.deepEqual(retry.sessions, once.sessions);
     assert.equal(retry.sessions[0]!.exercises[0]!.weight, 72.5);
+  });
+
+  it('reconciles a workout logged before calendar resolution into its archived week once', () => {
+    const archived = reconcileArchivedCompletions(plan, [workout], timezone);
+    assert.equal(archived.revision, plan.revision + 1);
+    assert.equal(archived.sessions[0]!.status, 'done');
+    assert.equal(archived.sessions[0]!.exercises[0]!.weight, 72.5);
+    assert.equal(reconcileArchivedCompletions(archived, [workout], timezone), archived);
   });
 });
 

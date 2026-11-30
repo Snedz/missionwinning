@@ -45,6 +45,10 @@ export function loadArchivedPlan(weekStart: string): CoachPlan | null {
   return readJson<Record<string, CoachPlan>>(STORAGE_KEYS.coachPlanArchive, {})[weekStart] ?? null;
 }
 
+export function loadArchivedPlans(): CoachPlan[] {
+  return Object.values(readJson<Record<string, CoachPlan>>(STORAGE_KEYS.coachPlanArchive, {}));
+}
+
 export function archivePlan(plan: CoachPlan): void {
   const archive = readJson<Record<string, CoachPlan>>(STORAGE_KEYS.coachPlanArchive, {});
   if ((archive[plan.weekStart]?.revision ?? -1) > plan.revision) return;
