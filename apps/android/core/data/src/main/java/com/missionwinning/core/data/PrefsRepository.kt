@@ -3,6 +3,8 @@ package com.missionwinning.core.data
 import androidx.room.withTransaction
 import com.missionwinning.core.network.MobileApiClient
 import java.util.UUID
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * On-device preferences + anonymous telemetry (Room prefs table).
@@ -157,5 +159,16 @@ class PrefsRepository(
         dao.setPref(PrefEntity(key, value))
         val rev = (dao.getPref(SyncEngine.KEY_PREFS_REVISION)?.toIntOrNull() ?: 0) + 1
         dao.setPref(PrefEntity(SyncEngine.KEY_PREFS_REVISION, rev.toString()))
+        val ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank)
+        if (ownerId != null) dao.savePendingPrefs(ownerId, dao.pendingPrefs(ownerId) + (key to value))
     }
 }
+
+internal suspend fun MwDao.pendingPrefs(ownerId: String): Map<String, String> =
+    getPref(pendingPrefsKey(ownerId))?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty()
+
+internal suspend fun MwDao.savePendingPrefs(ownerId: String, pending: Map<String, String>) {
+    setPref(PrefEntity(pendingPrefsKey(ownerId), Json.encodeToString(pending)))
+}
+
+private fun pendingPrefsKey(ownerId: String) = "account:$ownerId:pending_prefs"

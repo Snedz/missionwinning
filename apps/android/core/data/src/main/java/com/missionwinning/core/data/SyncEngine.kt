@@ -282,30 +282,34 @@ class SyncEngine(
     private suspend fun syncPrefs(session: AuthSession) {
         val client = api ?: return
         val remote = client.pullPrefs(session.accessToken).getOrThrow().prefs
-        val (prefs, beforePush) = db.withTransaction {
+        val (prefs, pending) = db.withTransaction {
             if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction null
             val baseline = if (dao.getPref(KEY_PREFS_ACCOUNT) == session.userId) {
                 dao.getPref(KEY_PREFS_BASELINE)?.let { json.decodeFromString<SyncPrefsDto>(it) }
             } else null
             val local = readLocalPrefs()
-            val merged = if (remote == null) local else if (baseline != null && local != null) {
+            val pendingEdits = dao.pendingPrefs(session.userId)
+            val target = if (remote == null) local else if (baseline != null && local != null) {
                 mergePrefChanges(local, baseline, remote)
             } else remote
-            if (merged == null) return@withTransaction null
+            val merged = target?.withPendingPrefs(pendingEdits) ?: return@withTransaction null
             if (remote != null && merged == remote) {
+                if (pendingEdits.isNotEmpty()) dao.savePendingPrefs(session.userId, emptyMap())
                 applySyncedPrefs(remote, session.userId)
                 return@withTransaction null
             }
             merged.copy(
                 revision = (remote?.revision ?: 0) + 1,
                 updatedAt = java.time.Instant.now().toString(),
-            ) to requireNotNull(local)
+            ) to pendingEdits
         } ?: return
         if (!client.pushPrefs(prefs, session.accessToken).getOrThrow()) return
         db.withTransaction {
             if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction
-            val current = readLocalPrefs() ?: beforePush
-            applySyncedPrefs(prefs, session.userId, mergePrefChanges(current, beforePush, prefs))
+            val current = dao.pendingPrefs(session.userId)
+            val unacknowledged = current.filter { (key, value) -> pending[key] != value }
+            if (unacknowledged != current) dao.savePendingPrefs(session.userId, unacknowledged)
+            applySyncedPrefs(prefs, session.userId, prefs.withPendingPrefs(unacknowledged))
         }
     }
 

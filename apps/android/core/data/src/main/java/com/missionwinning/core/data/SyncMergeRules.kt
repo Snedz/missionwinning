@@ -11,6 +11,14 @@ internal fun mergePrefChanges(local: SyncPrefsDto, baseline: SyncPrefsDto, remot
         barWeightLb = if (local.barWeightLb != baseline.barWeightLb) local.barWeightLb else remote.barWeightLb,
     )
 
+internal fun SyncPrefsDto.withPendingPrefs(changes: Map<String, String>): SyncPrefsDto = copy(
+    weightUnit = changes[MwRepository.KEY_WEIGHT_UNIT] ?: weightUnit,
+    defaultRestSeconds = changes[MwRepository.KEY_DEFAULT_REST]?.toIntOrNull() ?: defaultRestSeconds,
+    equipment = changes[MwRepository.KEY_EQUIPMENT] ?: equipment,
+    barWeightKg = changes[MwRepository.KEY_BAR_KG]?.toDoubleOrNull() ?: barWeightKg,
+    barWeightLb = changes[MwRepository.KEY_BAR_LB]?.toDoubleOrNull() ?: barWeightLb,
+)
+
 /**
  * Pure sync merge / outbox policy — unit-tested without Room.
  * Used by [SyncEngine]; keep behavior identical when changing the engine.

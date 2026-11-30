@@ -157,4 +157,28 @@ class SyncAccountTest {
             assertEquals(3, cloud.getInt("revision"))
         }
     }
+
+    @Test fun signedInEditSurvivesSignOutBeforeFirstPrefsPullWithoutUploadingGuestEdits() = runBlocking {
+        SyncFixture().use { f ->
+            var cloud = JSONObject("""{"weightUnit":"lb","defaultRestSeconds":90,"revision":1}""")
+            f.response = { _, method, path, payload ->
+                if (!path.endsWith("/sync/prefs")) "{}"
+                else if (method == "POST") {
+                    cloud = JSONObject(payload).getJSONObject("prefs")
+                    "{}"
+                } else """{"prefs":$cloud}"""
+            }
+            f.signIn("alice")
+            val repo = MwRepository.create(f.db)
+            repo.setDefaultRestSeconds(120)
+            f.auth.signOut()
+            repo.setWeightUnit("kg")
+            f.signIn("alice")
+            f.engine.syncDetailed()
+            assertEquals("lb", repo.weightUnit())
+            assertEquals(120, repo.defaultRestSeconds())
+            assertEquals(120, cloud.getInt("defaultRestSeconds"))
+            assertEquals(2, cloud.getInt("revision"))
+        }
+    }
 }
