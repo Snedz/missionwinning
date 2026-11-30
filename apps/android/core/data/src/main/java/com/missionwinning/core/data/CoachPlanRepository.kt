@@ -124,9 +124,14 @@ class CoachPlanRepository(
         val next = offlineSeed(equipment, zone = zone, today = cachedWeekDate(current?.weekStart, LocalDate.now(zone)))
         val done = current?.sessions.orEmpty().filter { it.status == "done" }.associateBy { it.dayOffset }
         val plan = if (current?.weekStart == next.plan.weekStart) {
+            val daysPerWeek = if (done.isEmpty()) next.plan.daysPerWeek else current.daysPerWeek
+            val remainingCount = if (current.sessions.all { it.status == "done" }) 0
+                else (daysPerWeek - done.size).coerceAtLeast(0)
+            val remaining = next.plan.sessions.filterNot { it.dayOffset in done }.take(remainingCount)
             next.copy(plan = next.plan.copy(
                 revision = current.revision + 1,
-                sessions = (next.plan.sessions.filterNot { it.dayOffset in done } + done.values).sortedBy { it.dayOffset },
+                daysPerWeek = daysPerWeek,
+                sessions = (remaining + done.values).sortedBy { it.dayOffset },
             ))
         } else next
         savePlanResponse(plan)

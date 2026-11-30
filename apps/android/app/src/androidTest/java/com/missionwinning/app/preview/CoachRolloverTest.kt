@@ -47,7 +47,9 @@ class CoachRolloverTest {
             assertEquals("2026-06-29", old.weekStart)
             val session = old.sessions.first()
             repo.markSessionDone(session.id, "workout", old.weekStart)
-            val completed = repo.ensureCoachPlan(false)
+            val finished = repo.ensureCoachPlan(false)
+            val completed = repo.forceReseedPlan()
+            assertEquals(finished.plan.sessions, completed.plan.sessions)
             assertEquals("done", completed.plan.sessions.first().status)
             assertTrue(completed.plan.sessions.flatMap { it.exercises }.any { it.weight == 27.5 })
 
