@@ -10,8 +10,16 @@ When adding a doc:
 
 ## Archived (Wave 9)
 
-- [`.1200` Now rotation](CONTEXT-now-1200-for-1234.md) — Now bullet archived for `.1234`.
-- [`.1203` LOG rotation](log/LOG-rotate-1203-for-1234.md) — oldest LOG entry archived for `.1234`.
+- [`.1204` Now rotation](CONTEXT-now-1204-for-1234.md) — Now bullet archived for `.1234`.
+- [`.1207` LOG rotation](log/LOG-rotate-1207-for-1234.md) — oldest LOG entry archived for `.1234`.
+- [`.1203` Now rotation](CONTEXT-now-1203-for-1233.md) — Now bullet archived for `.1233`.
+- [`.1206` LOG rotation](log/LOG-rotate-1206-for-1233.md) — oldest LOG entry archived for `.1233`.
+- [`.1202` Now rotation](CONTEXT-now-1202-for-1232.md) — Now bullet archived for `.1232`.
+- [`.1205` LOG rotation](log/LOG-rotate-1205-for-1232.md) — oldest LOG entry archived for `.1232`.
+- [`.1201` Now rotation](CONTEXT-now-1201-for-1231.md) — Now bullet archived for `.1231`.
+- [`.1204` LOG rotation](log/LOG-rotate-1204-for-1231.md) — oldest LOG entry archived for `.1231`.
+- [`.1200` Now rotation](CONTEXT-now-1200-for-1230.md) — Now bullet archived for `.1230`.
+- [`.1203` LOG rotation](log/LOG-rotate-1203-for-1230.md) — oldest LOG entry archived for `.1230`.
 - [`.1199` Now rotation](CONTEXT-now-1199-for-1229.md) — Now bullet archived for `.1229`.
 - [`.1202` LOG rotation](log/LOG-rotate-1202-for-1229.md) — oldest LOG entry archived for `.1229`.
 - [`.1196` and `.1142` Now rotation](CONTEXT-now-1196-for-1228.md) — Now bullets archived for `.1228`.

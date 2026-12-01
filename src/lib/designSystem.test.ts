@@ -44,6 +44,12 @@ function scanText(file: string, text: string) {
 
 /* ── The rules, checked against fixtures ─────────────────────────────────── */
 
+test('dark red literals belong only to the three red roles', () => {
+  const selector = ':root[data-web-theme="dark"]';
+  assert.equal(scanText('src/index.css', `${selector} { --status-danger: 8 88% 43%; }`)[0].rule, 'dark-red-token');
+  assert.deepEqual(scanText('src/index.css', `${selector} { --status-danger: var(--primary); --primary: 8 88% 43%; }`), []);
+});
+
 test('an off-palette colour is caught, in either hex length', () => {
   assert.equal(scanText('src/x.tsx', 'stroke="#3b82f6"').length, 1, 'six-digit');
   assert.equal(scanText('src/x.tsx', 'color: #111;').length, 1, 'three-digit shorthand');

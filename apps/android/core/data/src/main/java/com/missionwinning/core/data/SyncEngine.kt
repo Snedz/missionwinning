@@ -75,14 +75,13 @@ class SyncEngine(
         var pushError: String? = null
         val elapsed = measureTimeMillis {
             pushError = runCatching {
-                pushPending()
+                pushPending(session)
                 pullMerge(session)
                 pushRoutines()
                 pullRoutines(session)
                 pushCustoms()
                 pullCustoms(session)
-                pushPrefs()
-                pullPrefs()
+                if (authRepository?.sessionForSync()?.accessToken == session.accessToken) syncPrefs(session)
             }.exceptionOrNull()?.message
         }
 
@@ -102,8 +101,8 @@ class SyncEngine(
         )
         dao.setPref(PrefEntity(KEY_LAST_SYNC_SUMMARY, result.summaryLine))
         if (lastConflictNote != null) {
-            dao.setPref(PrefEntity(KEY_LAST_CONFLICT_NOTE, lastConflictNote!!))
-            appendConflictInbox(lastConflictNote!!)
+            dao.setPref(PrefEntity(conflictKey(KEY_LAST_CONFLICT_NOTE, session.userId), lastConflictNote!!))
+            appendConflictInbox(session.userId, lastConflictNote!!)
         }
         runCatching {
             api?.postTelemetryHeartbeat(
@@ -118,14 +117,13 @@ class SyncEngine(
     /** Reset dead-lettered workouts/routines/customs so Retry can push again. */
     suspend fun prepareRetry() = syncMutex.withLock {
         val now = java.time.Instant.now().toString()
-        dao.resetFailedWorkoutsToPending(now)
+        val ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank) ?: return@withLock
+        dao.resetFailedWorkoutsToPending(now, ownerId)
         dao.resetFailedRoutinesToPending(now)
         dao.resetFailedCustomsToPending(now)
-        dao.resetAllOutboxAttempts()
-        for (w in dao.workoutsNeedingPush(100)) {
-            val existing = dao.pendingOutbox(100).any {
-                SyncMergeRules.isWorkoutOutboxKind(it.kind) && it.payloadJson.trim() == w.id
-            }
+        dao.resetOutboxAttempts(ownerId)
+        for (w in dao.workoutsNeedingPush(ownerId, 100)) {
+            val existing = dao.workoutOutbox(ownerId).any { it.payloadJson.trim() == w.id }
             if (!existing) enqueueWorkout(w.id)
         }
         for (r in dao.routinesNeedingPush(100)) {
@@ -143,17 +141,22 @@ class SyncEngine(
     }
 
     suspend fun conflictInbox(): List<String> {
-        val raw = dao.getPref(KEY_CONFLICT_INBOX) ?: return emptyList()
+        val ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank) ?: return emptyList()
+        return conflictInbox(ownerId)
+    }
+
+    private suspend fun conflictInbox(ownerId: String): List<String> {
+        val raw = dao.getPref(conflictKey(KEY_CONFLICT_INBOX, ownerId)) ?: return emptyList()
         return runCatching {
             json.decodeFromString<List<String>>(raw)
         }.getOrDefault(emptyList())
     }
 
-    private suspend fun appendConflictInbox(note: String) {
-        val prev = conflictInbox().toMutableList()
+    private suspend fun appendConflictInbox(ownerId: String, note: String) {
+        val prev = conflictInbox(ownerId).toMutableList()
         prev.add(0, note)
         val trimmed = prev.distinct().take(20)
-        dao.setPref(PrefEntity(KEY_CONFLICT_INBOX, json.encodeToString(trimmed)))
+        dao.setPref(PrefEntity(conflictKey(KEY_CONFLICT_INBOX, ownerId), json.encodeToString(trimmed)))
     }
 
     suspend fun enqueueRoutine(routineId: String) {
@@ -284,53 +287,81 @@ class SyncEngine(
         lastCustomsMerged++
     }
 
-    private suspend fun pushPrefs() {
+    private suspend fun syncPrefs(session: AuthSession) {
         val client = api ?: return
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 1
-        val prefs = SyncPrefsDto(
-            weightUnit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT) ?: "kg",
-            defaultRestSeconds = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull() ?: 60,
-            equipment = dao.getPref(MwRepository.KEY_EQUIPMENT) ?: "bodyweight",
-            barWeightKg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull() ?: 20.0,
-            barWeightLb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull() ?: 45.0,
-            revision = localRev,
-            updatedAt = java.time.Instant.now().toString(),
-        )
-        client.pushPrefs(prefs).onSuccess {
-            dao.setPref(PrefEntity(KEY_PREFS_REVISION, localRev.toString()))
+        val remote = client.pullPrefs(session.accessToken).getOrThrow().prefs
+        val (prefs, pending) = db.withTransaction {
+            if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction null
+            val baseline = if (dao.getPref(KEY_PREFS_ACCOUNT) == session.userId) {
+                dao.getPref(KEY_PREFS_BASELINE)?.let { json.decodeFromString<SyncPrefsDto>(it) }
+            } else null
+            val local = readLocalPrefs()
+            val recordedEdits = dao.pendingPrefs(session.userId)
+            val pendingEdits = if (baseline == null) recordedEdits else recordedEdits.filter { (key, value) ->
+                baseline.withPendingPrefs(mapOf(key to value)) != baseline
+            }
+            if (recordedEdits != pendingEdits) dao.savePendingPrefs(session.userId, pendingEdits)
+            val target = if (remote == null) local else if (baseline != null && local != null) {
+                mergePrefChanges(local, baseline, remote)
+            } else remote
+            val merged = target?.withPendingPrefs(pendingEdits) ?: return@withTransaction null
+            if (remote != null && merged == remote) {
+                if (pendingEdits.isNotEmpty()) dao.savePendingPrefs(session.userId, emptyMap())
+                applySyncedPrefs(remote, session.userId)
+                return@withTransaction null
+            }
+            merged.copy(
+                revision = (remote?.revision ?: 0) + 1,
+                updatedAt = java.time.Instant.now().toString(),
+            ) to pendingEdits
+        } ?: return
+        if (!client.pushPrefs(prefs, session.accessToken).getOrThrow()) return
+        db.withTransaction {
+            val current = dao.pendingPrefs(session.userId)
+            val unacknowledged = current.filter { (key, value) -> pending[key] != value }
+            if (unacknowledged != current) dao.savePendingPrefs(session.userId, unacknowledged)
+            if (dao.getPref(TokenStore.KEY_USER_ID) == session.userId) {
+                applySyncedPrefs(prefs, session.userId, prefs.withPendingPrefs(unacknowledged))
+            }
         }
     }
 
-    private suspend fun pullPrefs() {
-        val client = api ?: return
-        val remote = client.pullPrefs().getOrNull()?.prefs ?: return
-        val localRev = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull() ?: 0
-        if (remote.revision <= localRev) return
-        dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, remote.weightUnit))
-        dao.setPref(PrefEntity(MwRepository.KEY_DEFAULT_REST, remote.defaultRestSeconds.toString()))
-        dao.setPref(PrefEntity(MwRepository.KEY_EQUIPMENT, remote.equipment))
-        dao.setPref(PrefEntity(MwRepository.KEY_BAR_KG, remote.barWeightKg.toString()))
-        dao.setPref(PrefEntity(MwRepository.KEY_BAR_LB, remote.barWeightLb.toString()))
-        dao.setPref(PrefEntity(KEY_PREFS_REVISION, remote.revision.toString()))
+    private suspend fun readLocalPrefs(): SyncPrefsDto? {
+        val unit = dao.getPref(MwRepository.KEY_WEIGHT_UNIT)
+        val rest = dao.getPref(MwRepository.KEY_DEFAULT_REST)?.toIntOrNull()
+        val equipment = dao.getPref(MwRepository.KEY_EQUIPMENT)
+        val kg = dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull()
+        val lb = dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull()
+        val revision = dao.getPref(KEY_PREFS_REVISION)?.toIntOrNull()
+        if (revision == null && unit == null && rest == null && equipment == null && kg == null && lb == null) return null
+        return SyncPrefsDto(unit ?: "kg", rest ?: 60, equipment ?: "bodyweight", kg ?: 20.0, lb ?: 45.0, revision ?: 1)
     }
 
-    private suspend fun pushPending() {
+    private suspend fun applySyncedPrefs(baseline: SyncPrefsDto, ownerId: String, local: SyncPrefsDto = baseline) {
+        dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, local.weightUnit))
+        dao.setPref(PrefEntity(MwRepository.KEY_DEFAULT_REST, local.defaultRestSeconds.toString()))
+        dao.setPref(PrefEntity(MwRepository.KEY_EQUIPMENT, local.equipment))
+        dao.setPref(PrefEntity(MwRepository.KEY_BAR_KG, local.barWeightKg.toString()))
+        dao.setPref(PrefEntity(MwRepository.KEY_BAR_LB, local.barWeightLb.toString()))
+        dao.setPref(PrefEntity(KEY_PREFS_REVISION, baseline.revision.toString()))
+        dao.setPref(PrefEntity(KEY_PREFS_ACCOUNT, ownerId))
+        dao.setPref(PrefEntity(KEY_PREFS_BASELINE, json.encodeToString(baseline)))
+    }
+
+    private suspend fun pushPending(session: AuthSession) {
         val client = api ?: return
         // Drain outbox refs first (cap attempts)
-        val outbox = dao.pendingOutbox(limit = 50)
+        val ownerId = session.userId
+        val outbox = dao.workoutOutbox(ownerId, limit = 50)
         for (row in outbox) {
-            if (row.kind == KIND_ROUTINE_REF || row.kind == KIND_CUSTOM_REF) continue
-            if (!SyncMergeRules.isWorkoutOutboxKind(row.kind)) {
-                dao.deleteOutbox(row.id)
-                continue
-            }
             if (SyncMergeRules.isDeadLetter(row.attempts, MAX_ATTEMPTS)) {
                 val workoutId = row.payloadJson.trim()
                 if (workoutId.isNotBlank()) {
-                    val w = dao.workoutById(workoutId)
+                    val w = dao.workoutForSync(workoutId)
                     if (w != null) {
                         dao.updateWorkoutSync(
                             id = w.id,
+                            ownerId = ownerId,
                             status = STATUS_FAILED,
                             revision = w.revision,
                             updatedAt = w.updatedAt.ifBlank { w.completedAt },
@@ -342,46 +373,44 @@ class SyncEngine(
             }
         }
 
-        val pending = dao.workoutsNeedingPush(50)
-        if (pending.isEmpty()) {
-            // Clear orphan outbox rows
-            outbox.filter { SyncMergeRules.isWorkoutOutboxKind(it.kind) }
-                .forEach { dao.deleteOutbox(it.id) }
-            return
-        }
+        val pending = dao.workoutsNeedingPush(ownerId, 50)
+        if (pending.isEmpty()) return
 
         val payloads = pending.map { w ->
-            val sets = dao.setsForWorkout(w.id)
+            val sets = dao.setsForSync(w.id)
             toSyncDto(w, sets)
         }.filter { !it.clientId.isNullOrBlank() }
 
-        val result = client.pushWorkouts(payloads)
+        if (dao.getPref(TokenStore.KEY_USER_ID) != ownerId) return
+        val sentIds = pending.mapTo(hashSetOf()) { it.id }
+        val result = client.pushWorkouts(payloads, accessToken = session.accessToken)
         result.onSuccess { resp ->
             for (ack in resp.acks) {
                 val id = ack.clientId
-                if (id.isBlank()) continue
+                if (id !in sentIds) continue
                 if (ack.status == "error") {
-                    dao.bumpOutboxForWorkout(id)
-                    val w = dao.workoutById(id)
-                    if (w != null && SyncMergeRules.isDeadLetter(dao.outboxAttemptsFor(id), MAX_ATTEMPTS)) {
-                        dao.updateWorkoutSync(id, STATUS_FAILED, w.revision, w.updatedAt)
+                    dao.bumpOutboxForWorkout(id, ownerId)
+                    val w = dao.workoutForSync(id)
+                    if (w != null && SyncMergeRules.isDeadLetter(dao.outboxAttemptsFor(id, ownerId), MAX_ATTEMPTS)) {
+                        dao.updateWorkoutSync(id, ownerId, STATUS_FAILED, w.revision, w.updatedAt)
                     }
                     continue
                 }
                 dao.updateWorkoutSync(
                     id = id,
+                    ownerId = ownerId,
                     status = STATUS_SYNCED,
                     revision = ack.revision.coerceAtLeast(1),
                     updatedAt = ack.updatedAt.ifBlank {
                         java.time.Instant.now().toString()
                     },
                 )
-                dao.clearOutboxForWorkout(id)
+                dao.clearOutboxForWorkout(id, ownerId)
             }
         }.onFailure {
             // Bump all pending outbox attempts
             for (w in pending) {
-                dao.bumpOutboxForWorkout(w.id)
+                dao.bumpOutboxForWorkout(w.id, ownerId)
             }
         }
     }
@@ -394,29 +423,29 @@ class SyncEngine(
         // Phase 12: more pages for large histories (5000 workouts @ 100/page)
         while (guard++ < 50) {
             if (authRepository?.sessionForSync()?.userId != session.userId) return
-            val page = client.pullWorkouts(since = cursor, limit = 100, accessToken = session.accessToken)
-                .getOrElse { return }
-            if (authRepository.sessionForSync()?.userId != session.userId) return
-            lastWorkoutPages++
-            if (page.items.isEmpty()) break
-            for (item in page.items) {
-                mergeRemote(item)
-            }
+            val page = client.pullWorkouts(since = cursor, limit = 100, accessToken = session.accessToken).getOrElse { return }
             val next = page.nextCursor
-            if (next.isNullOrBlank() || next == cursor) {
-                page.items.lastOrNull()?.updatedAt?.let { cursor = it }
+            val finished = next.isNullOrBlank() || next == cursor
+            val committed = db.withTransaction {
+                if (dao.getPref(TokenStore.KEY_USER_ID) != session.userId) return@withTransaction false
+                lastWorkoutPages++
+                if (page.items.isEmpty()) return@withTransaction false
+                for (item in page.items) mergeRemote(item, session.userId)
+                cursor = if (finished) page.items.last().updatedAt ?: cursor else checkNotNull(next)
                 dao.setPref(PrefEntity(cursorKey, cursor))
-                break
+                true
             }
-            cursor = next
-            dao.setPref(PrefEntity(cursorKey, cursor))
+            if (!committed || finished) break
         }
     }
 
-    private suspend fun mergeRemote(item: SyncWorkoutDto) {
-        val clientId = SyncMergeRules.resolveClientId(item.clientId, item.serverId) ?: return
+    private suspend fun mergeRemote(item: SyncWorkoutDto, ownerId: String) = db.withTransaction {
+        val clientId = SyncMergeRules.resolveClientId(item.clientId, item.serverId) ?: return@withTransaction
 
-        val local = dao.workoutById(clientId)
+        if (dao.getPref(TokenStore.KEY_USER_ID) != ownerId) return@withTransaction
+        val local = dao.workoutForSync(clientId)
+        if (!local?.ownerId.isNullOrBlank() && local?.ownerId != ownerId) return@withTransaction
+        if (local != null && local.ownerId != ownerId) dao.insertWorkout(local.copy(ownerId = ownerId))
         val remoteRev = item.revision.coerceAtLeast(1)
         val remoteDeleted = SyncMergeRules.isRemoteDeleted(item.deletedAt)
 
@@ -426,12 +455,13 @@ class SyncEngine(
                 lastConflicts++
                 lastConflictNote =
                     "Kept local “${local.workoutName}” (pending) over cloud rev $remoteRev"
-                return
+                return@withTransaction
             }
             if (remoteDeleted) {
                 db.withTransaction {
                     dao.insertWorkout(
                         local.copy(
+                            ownerId = ownerId,
                             deletedAt = item.deletedAt,
                             revision = maxOf(local.revision, remoteRev),
                             updatedAt = item.updatedAt ?: local.updatedAt,
@@ -440,9 +470,9 @@ class SyncEngine(
                     )
                 }
                 lastWorkoutsMerged++
-                return
+                return@withTransaction
             }
-            if (SyncMergeRules.isRemoteStale(local.revision, remoteRev)) return
+            if (SyncMergeRules.isRemoteStale(local.revision, remoteRev)) return@withTransaction
         }
 
         if (remoteDeleted && local == null) {
@@ -461,13 +491,14 @@ class SyncEngine(
                     updatedAt = item.updatedAt ?: item.completedAt,
                     deletedAt = item.deletedAt,
                     weightUnit = item.weightUnit,
+                    ownerId = ownerId,
                 ),
             )
             lastWorkoutsMerged++
-            return
+            return@withTransaction
         }
 
-        if (remoteDeleted) return
+        if (remoteDeleted) return@withTransaction
 
         val unit = item.weightUnit.ifBlank { "kg" }
         val workout = WorkoutLogEntity(
@@ -483,6 +514,7 @@ class SyncEngine(
             updatedAt = item.updatedAt ?: item.completedAt,
             deletedAt = null,
             weightUnit = unit,
+            ownerId = ownerId,
         )
         val sets = item.sets.map { s ->
             SetLogEntity(
@@ -502,11 +534,9 @@ class SyncEngine(
                 supersetGroup = s.supersetGroup,
             )
         }
-        db.withTransaction {
-            dao.insertWorkout(workout)
-            dao.deleteSetsForWorkout(clientId)
-            sets.forEach { dao.insertSetLog(it) }
-        }
+        dao.insertWorkout(workout)
+        dao.deleteSetsForWorkout(clientId)
+        sets.forEach { dao.insertSetLog(it) }
         lastWorkoutsMerged++
     }
 
@@ -542,12 +572,12 @@ class SyncEngine(
             },
         )
 
-    private suspend fun MwDao.bumpOutboxForWorkout(workoutId: String) {
-        pendingOutbox(100)
-            .filter { it.payloadJson.trim() == workoutId || it.id == workoutId }
+    private suspend fun MwDao.bumpOutboxForWorkout(workoutId: String, ownerId: String) {
+        workoutOutbox(ownerId)
+            .filter { it.payloadJson.trim() == workoutId }
             .forEach { bumpOutboxAttempt(it.id) }
         // Ensure a ref row exists
-        val has = pendingOutbox(100).any { it.payloadJson.trim() == workoutId }
+        val has = workoutOutbox(ownerId).any { it.payloadJson.trim() == workoutId }
         if (!has) {
             enqueueOutbox(
                 SyncOutboxEntity(
@@ -561,13 +591,13 @@ class SyncEngine(
         }
     }
 
-    private suspend fun MwDao.outboxAttemptsFor(workoutId: String): Int =
-        pendingOutbox(100)
+    private suspend fun MwDao.outboxAttemptsFor(workoutId: String, ownerId: String): Int =
+        workoutOutbox(ownerId)
             .filter { it.payloadJson.trim() == workoutId }
             .maxOfOrNull { it.attempts } ?: 0
 
-    private suspend fun MwDao.clearOutboxForWorkout(workoutId: String) {
-        pendingOutbox(100)
+    private suspend fun MwDao.clearOutboxForWorkout(workoutId: String, ownerId: String) {
+        workoutOutbox(ownerId)
             .filter { it.payloadJson.trim() == workoutId }
             .forEach { deleteOutbox(it.id) }
     }
@@ -738,7 +768,11 @@ class SyncEngine(
         const val KEY_ROUTINE_SYNC_CURSOR = "routine_sync_pull_cursor"
         const val KEY_CUSTOM_SYNC_CURSOR = "custom_sync_pull_cursor"
         const val KEY_PREFS_REVISION = "cloud_prefs_revision"
+        internal const val KEY_PREFS_ACCOUNT = "cloud_prefs_account"
+        private const val KEY_PREFS_BASELINE = "cloud_prefs_baseline"
         const val KEY_LAST_SYNC_SUMMARY = "sync_last_summary"
+        internal fun conflictKey(key: String, ownerId: String) = "account:$ownerId:$key"
+
         const val KEY_LAST_CONFLICT_NOTE = "sync_last_conflict"
         const val KEY_CONFLICT_INBOX = "sync_conflict_inbox"
     }

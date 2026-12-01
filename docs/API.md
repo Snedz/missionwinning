@@ -656,7 +656,7 @@ Full contract: [API_MOBILE.md](API_MOBILE.md) · OpenAPI: [openapi-mobile.yaml](
 | `/api/mobile/sync/workouts` | Bearer | Push/pull workouts |
 | `/api/mobile/sync/routines` | Bearer | Push/pull routines |
 | `/api/mobile/sync/customs` | Bearer | Custom exercises |
-| `/api/mobile/sync/prefs` | Bearer | Units / rest / equipment / bar |
+| `/api/mobile/sync/prefs` | Bearer | Units / rest / equipment / bar; POST skips equal or older revisions |
 | `/api/mobile/telemetry` | Soft | Install heartbeat |
 
 The workout, routine and custom-exercise pull routes accept `since` as an ISO

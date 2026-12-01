@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { routeMetadata } from '@/lib/routeMetadata';
 import { AccountPage } from '@/page-components/AccountPage';
+import { isWebThemePreviewEnabled } from '@/lib/webTheme';
 
 export const metadata: Metadata = routeMetadata('account');
 
@@ -16,5 +17,5 @@ export default async function AccountRoute({ searchParams }: { searchParams: Sea
   const raw = sp.authError;
   const initialAuthError = Array.isArray(raw) ? raw[0] : raw;
 
-  return <AccountPage initialAuthError={initialAuthError} />;
+  return <AccountPage initialAuthError={initialAuthError} themePreview={isWebThemePreviewEnabled()} />;
 }

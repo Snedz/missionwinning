@@ -31,6 +31,7 @@ data class WorkoutLogEntity(
     val updatedAt: String = "",
     val deletedAt: String? = null,
     val weightUnit: String = "kg",
+    val ownerId: String? = null,
 )
 
 @Entity(

@@ -1,19 +1,13 @@
 package com.missionwinning.core.data
 
-import com.missionwinning.core.network.MobileApiClient
-import com.missionwinning.core.network.WorkoutLogRequestDto
-import kotlinx.serialization.json.Json
-
 /**
  * Façade over [SyncEngine] + outbox status. Room remains SoT; network never owns UI.
  */
 class SyncCoordinator(
     private val db: MwDatabase,
-    private val api: MobileApiClient?,
     private val syncEngine: SyncEngine?,
 ) {
     private val dao = db.dao()
-    private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun enqueueRoutine(routineId: String) {
         syncEngine?.enqueueRoutine(routineId)
@@ -32,7 +26,8 @@ class SyncCoordinator(
         val rows = dao.pendingOutboxCount()
         val last = dao.getPref(KEY_LAST_SYNC_SUCCESS)
         val summary = dao.getPref(SyncEngine.KEY_LAST_SYNC_SUMMARY)
-        val conflict = dao.getPref(SyncEngine.KEY_LAST_CONFLICT_NOTE)
+        val ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank)
+        val conflict = ownerId?.let { dao.getPref(SyncEngine.conflictKey(SyncEngine.KEY_LAST_CONFLICT_NOTE, it)) }
         val inbox = syncEngine?.conflictInbox().orEmpty()
         return OutboxStatus(
             pendingWorkouts = pending,
@@ -43,8 +38,12 @@ class SyncCoordinator(
             lastConflictNote = conflict,
             conflictInbox = inbox,
             workoutCount = dao.workoutCount(),
+            recoverableWorkouts = dao.recoverableWorkoutCount(),
         )
     }
+
+    suspend fun recoverWorkouts(ownerId: String): Int =
+        if (ownerId.isBlank()) 0 else dao.recoverWorkouts(ownerId)
 
     suspend fun flushOutboxAndCount(): Int {
         flushOutbox(resetDeadLetters = false)
@@ -63,63 +62,7 @@ class SyncCoordinator(
             }
             return result
         }
-        // Fallback: legacy summary push if SyncEngine not wired (widgets / tests)
-        val client = api ?: return SyncRunResult(remainingUnsynced = dao.unsyncedWorkoutCount())
-        val pending = dao.pendingOutbox()
-        var anyOk = false
-        for (row in pending) {
-            if (row.kind == SyncEngine.KIND_WORKOUT_REF) {
-                val workout = dao.workoutById(row.payloadJson.trim()) ?: run {
-                    dao.deleteOutbox(row.id)
-                    continue
-                }
-                val ok = runCatching {
-                    client.logWorkout(
-                        workout.workoutName,
-                        workout.durationSeconds,
-                        workout.setCount,
-                        workout.totalVolume,
-                        workout.sessionId,
-                    ).getOrThrow()
-                }.isSuccess
-                if (ok) {
-                    anyOk = true
-                    dao.updateWorkoutSync(
-                        workout.id,
-                        SyncEngine.STATUS_SYNCED,
-                        workout.revision,
-                        java.time.Instant.now().toString(),
-                    )
-                    dao.deleteOutbox(row.id)
-                } else {
-                    dao.bumpOutboxAttempt(row.id)
-                }
-            } else if (row.kind == MwRepository.KIND_WORKOUT) {
-                val ok = runCatching {
-                    val req = json.decodeFromString(WorkoutLogRequestDto.serializer(), row.payloadJson)
-                    client.logWorkout(
-                        req.workoutName,
-                        req.durationSeconds,
-                        req.setCount,
-                        req.totalVolume,
-                        req.sessionId,
-                    ).getOrThrow()
-                }.isSuccess
-                if (ok) {
-                    anyOk = true
-                    dao.deleteOutbox(row.id)
-                } else {
-                    dao.bumpOutboxAttempt(row.id)
-                }
-            } else {
-                dao.deleteOutbox(row.id)
-            }
-        }
-        val remaining = dao.unsyncedWorkoutCount()
-        if (anyOk && remaining == 0) {
-            markSyncSuccess()
-        }
-        return SyncRunResult(remainingUnsynced = remaining)
+        return SyncRunResult(remainingUnsynced = dao.unsyncedWorkoutCount())
     }
 
     /** Full pull+push for signed-in restore / Account Retry (resets dead-letters). */
