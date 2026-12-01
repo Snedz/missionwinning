@@ -1,4 +1,4 @@
-# LOG rotation for `.1235`
+# LOG rotation for `.1234`
 
 ## 2026-11-29 — Plateau-tip 1-tap exercise swap (`.1207`)
 
