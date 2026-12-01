@@ -71,6 +71,60 @@
   letter-spacing: -0.011em;
 }
 
+:root[data-web-theme] .mw-house {
+  --background: var(--web-background);
+  --foreground: var(--web-foreground);
+  --card: var(--web-card);
+  --card-foreground: var(--web-card-foreground);
+  --popover: var(--web-popover);
+  --popover-foreground: var(--web-popover-foreground);
+  --primary: var(--web-primary);
+  --primary-foreground: var(--web-primary-ink);
+  --primary-fill: var(--web-primary-fill);
+  --primary-fill-hover: var(--web-primary-fill-hover);
+  --accent-poster: var(--web-accent-poster);
+  --accent-tint: var(--web-accent-tint);
+  --secondary: var(--web-secondary);
+  --secondary-foreground: var(--web-secondary-foreground);
+  --muted: var(--web-muted);
+  --muted-foreground: var(--web-muted-foreground);
+  --accent: var(--web-accent);
+  --accent-foreground: var(--web-accent-foreground);
+  --border: var(--web-border);
+  --input: var(--web-input);
+  --surface-raised: var(--web-surface-raised);
+  --neutral-100: var(--web-neutral-100);
+  --neutral-200: var(--web-neutral-200);
+  --neutral-300: var(--web-neutral-300);
+  --neutral-900: var(--web-neutral-900);
+  --radius: var(--web-radius);
+  --accent-100: var(--accent-tint);
+  --house-void: hsl(var(--background));
+  --house-paper: var(--house-void);
+  --house-stage: var(--house-void);
+  --house-ink: hsl(var(--foreground));
+  --house-muted: hsl(var(--muted-foreground));
+  --house-faint: var(--house-muted);
+  --house-line: hsl(var(--border));
+  --house-soft: hsl(var(--card));
+  --house-press: hsl(var(--primary-fill));
+  --house-press-deep: hsl(var(--primary-fill-hover));
+  --house-press-tint: hsl(var(--accent-tint));
+  --house-press-ink: hsl(var(--primary-foreground));
+  --house-amber: hsl(var(--primary));
+  --house-chip: hsl(var(--muted));
+  --house-selected: var(--house-press-tint);
+  --house-live: hsl(var(--primary));
+  --house-radius: var(--radius);
+  --house-radius-sm: var(--radius);
+  --house-radius-row: var(--radius);
+  --house-radius-rail: var(--radius);
+  --house-radius-sheet: var(--radius);
+  --house-pill: var(--radius);
+  color-scheme: inherit;
+  font-family: var(--font-archivo), sans-serif;
+}
+
 .mw-house .house-frame {
   --house-second-w: 0px;
   display: grid;

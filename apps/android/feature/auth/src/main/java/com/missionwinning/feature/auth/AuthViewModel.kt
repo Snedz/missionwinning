@@ -141,6 +141,17 @@ class AuthViewModel @Inject constructor(
         _local.update { it.copy(outbox = status) }
     }
 
+    fun recoverWorkouts(ownerId: String) {
+        viewModelScope.launch {
+            if (authRepository.state.value.userId != ownerId) return@launch
+            val recovered = repository.recoverWorkouts(ownerId)
+            refreshOutbox()
+            if (recovered > 0) {
+                _local.update { it.copy(message = "$recovered workout(s) linked. Tap Retry to sync.") }
+            }
+        }
+    }
+
     fun retrySync() {
         viewModelScope.launch {
             _local.update { it.copy(syncBusy = true, error = null, message = null) }
@@ -283,6 +294,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _local.update { it.copy(busy = true, error = null) }
             authRepository.signOut()
+            refreshOutbox()
             _local.update {
                 it.copy(
                     busy = false,

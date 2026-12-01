@@ -159,6 +159,24 @@ test('checkContrast counts unparseable shadcn values as unsupported', () => {
   assert.equal(broken.pass, false);
 });
 
+test('the accent-700 fill is checked against its white label in both palettes', () => {
+  const results = checkContrast(`
+    :root {
+      --primary-foreground: 0 0% 100%;
+      --primary-fill: 8 88% 43%;
+      --accent-700: var(--primary-fill);
+    }
+    :root[data-web-theme="dark"] {
+      --primary: 8 87% 73%;
+      --accent-700: var(--primary);
+    }
+  `).filter(({ bg }) => bg === '--accent-700');
+  assert.deepEqual(results.map(({ mode, status }) => [mode, status]), [
+    ['light', 'pass'],
+    ['dark', 'fail'],
+  ]);
+});
+
 test('checkContrast reports pass, fail, and unsupported pairs', () => {
   const results = checkContrast(FIXTURE, { min: 4.5 });
   const result = (mode, text) =>

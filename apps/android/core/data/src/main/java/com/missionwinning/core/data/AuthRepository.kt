@@ -79,7 +79,7 @@ class AuthRepository(
         return result
     }
 
-    suspend fun signOut() {
+    suspend fun signOut() = refreshMutex.withLock {
         tokenStore.clear()
         sessionRef.set(null)
         _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
@@ -108,7 +108,9 @@ class AuthRepository(
                 if (failure is CancellationException) throw failure
                 if (tokenStore.load() != again) return@withLock null
                 if (failure is SessionRefreshHttpException && failure.statusCode in setOf(400, 401)) {
-                    signOut()
+                    tokenStore.clear()
+                    sessionRef.set(null)
+                    _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
                 } else {
                     sessionRef.set(null)
                 }

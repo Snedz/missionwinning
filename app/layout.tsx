@@ -3,6 +3,8 @@ import { Archivo } from 'next/font/google';
 import localFont from 'next/font/local';
 import '../src/index.css';
 import { DeferredToaster } from '@/components/layout/DeferredToaster';
+import { WebThemeListener } from '@/components/layout/WebThemeListener';
+import { isWebThemePreviewEnabled, webThemeBootstrap } from '@/lib/webTheme';
 import { I18nPwaProvider } from './i18n-pwa-provider';
 
 // Modernist: Archivo is the ONLY face — body 400, emphasis 600, display 800.
@@ -83,13 +85,24 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const themePreview = isWebThemePreviewEnabled();
   return (
-    <html lang="en" className={`${archivo.variable} ${geist.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${archivo.variable} ${geist.variable} ${geistMono.variable}`}
+      suppressHydrationWarning={themePreview}
+    >
+      {themePreview && (
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: webThemeBootstrap }} />
+        </head>
+      )}
       <body className="bg-background text-foreground font-sans">
         {/* Cloudflare Email Obfuscation rewrites a plain address into an
             anchor. React then hydrates text against that element (#418). */}
         <span hidden dangerouslySetInnerHTML={{ __html: '<!--email_off-->' }} />
         <I18nPwaProvider>
+          {themePreview && <WebThemeListener />}
           {children}
           <DeferredToaster />
         </I18nPwaProvider>

@@ -60,7 +60,7 @@ class WorkoutRepository(
             attempts = 0,
         )
         db.withTransaction {
-            dao.insertWorkout(workout)
+            dao.insertWorkout(workout.copy(ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank)))
             stampedSets.forEach { dao.insertSetLog(it) }
             dao.enqueueOutbox(outbox)
         }
@@ -73,9 +73,9 @@ class WorkoutRepository(
     }
 
     suspend fun softDelete(id: String) {
-        val existing = dao.workoutById(id) ?: return
         val now = java.time.Instant.now().toString()
-        db.withTransaction {
+        val deleted = db.withTransaction {
+            val existing = dao.workoutById(id) ?: return@withTransaction false
             dao.insertWorkout(
                 existing.copy(
                     deletedAt = now,
@@ -84,7 +84,9 @@ class WorkoutRepository(
                     syncStatus = SyncEngine.STATUS_PENDING,
                 ),
             )
+            true
         }
+        if (!deleted) return
         sync.enqueueWorkout(id)
         sync.flushOutbox()
     }
@@ -104,6 +106,8 @@ class WorkoutRepository(
 
     suspend fun workoutsSince(sinceIso: String): List<WorkoutLogEntity> =
         dao.workoutsSince(sinceIso)
+
+    fun observeHistory() = dao.observeWorkoutHistory()
 
     suspend fun workoutStreakDays(): Int {
         val logs = dao.recentWorkouts(120)

@@ -243,6 +243,14 @@ test('explicit sign-out still wipes athlete keys (shared-device privacy)', () =>
   assert.equal(readRaw(STORAGE_KEYS.privacyConsent), 'accepted');
 });
 
+test('explicit sign-out preserves the browser appearance choice', () => {
+  for (const theme of ['light', 'dark']) {
+    writeRaw(STORAGE_KEYS.webTheme, theme);
+    assert.equal(applySignedOutStorage({ explicitSignOut: true }), 'wipe-athlete');
+    assert.equal(readRaw(STORAGE_KEYS.webTheme), theme);
+  }
+});
+
 test('explicit sign-out mark is fresh only for a short window', () => {
   const now = 1_700_000_000_000;
   markExplicitSignOut(now);

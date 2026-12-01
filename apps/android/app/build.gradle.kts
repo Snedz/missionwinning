@@ -21,6 +21,32 @@ if (hasReleaseKeystore) {
 val requireUploadKeystore =
     (project.findProperty("mw.requireUploadKeystore") as? String)?.equals("true", ignoreCase = true) == true
 
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun supabaseSetting(property: String, environment: String): String =
+    localProps.getProperty(property)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: providers.gradleProperty(property).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        ?: providers.environmentVariable(environment).orNull?.trim().orEmpty()
+
+fun javaString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n") + "\""
+
+val supabaseUrl = supabaseSetting("mw.supabaseUrl", "MW_SUPABASE_URL")
+val supabaseAnonKey = supabaseSetting("mw.supabaseAnonKey", "MW_SUPABASE_ANON_KEY")
+if (supabaseUrl.isEmpty() || supabaseAnonKey.isEmpty()) {
+    val warnMissingReleaseSupabaseConfig = tasks.register("warnMissingReleaseSupabaseConfig") {
+        doLast {
+            logger.warn("Android release will be guest-only: set both mw.supabaseUrl and mw.supabaseAnonKey " +
+                "(or MW_SUPABASE_URL and MW_SUPABASE_ANON_KEY) to enable sign-in.")
+        }
+    }
+    tasks.matching { it.name == "generateReleaseBuildConfig" }.configureEach {
+        dependsOn(warnMissingReleaseSupabaseConfig)
+    }
+}
+
 android {
     namespace = "com.missionwinning.app"
     compileSdk = 36
@@ -32,13 +58,11 @@ android {
         versionCode = 55
         versionName = "1.25.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Release (and every non-debug type) keeps these literals. local.properties
-        // is applied in the debug build type only — a release APK must not carry a
-        // laptop API host, private-gate cookie, Supabase anon key, or Sentry DSN.
+        // API host, private-gate cookie and Sentry overrides are debug-only.
         buildConfigField("String", "API_BASE_URL", "\"https://www.missionwinning.com\"")
         buildConfigField("String", "PRIVATE_ACCESS_COOKIE", "\"\"")
-        buildConfigField("String", "SUPABASE_URL", "\"\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"\"")
+        buildConfigField("String", "SUPABASE_URL", javaString(supabaseUrl))
+        buildConfigField("String", "SUPABASE_ANON_KEY", javaString(supabaseAnonKey))
         buildConfigField("String", "SENTRY_DSN", "\"\"")
     }
 
@@ -84,19 +108,11 @@ android {
             //   mw.apiBaseUrl=http://10.0.2.2:3000
             //   mw.privateAccessCookie=<token from mw_private_access after /api/private-access>
             //   mw.sentryDsn=https://…@….ingest.sentry.io/…
-            val localProps = Properties().apply {
-                val f = rootProject.file("local.properties")
-                if (f.exists()) f.inputStream().use { load(it) }
-            }
             val apiBase = localProps.getProperty("mw.apiBaseUrl") ?: "https://www.missionwinning.com"
             val privateCookie = localProps.getProperty("mw.privateAccessCookie") ?: ""
-            val supabaseUrl = localProps.getProperty("mw.supabaseUrl") ?: ""
-            val supabaseAnon = localProps.getProperty("mw.supabaseAnonKey") ?: ""
             val sentryDsn = localProps.getProperty("mw.sentryDsn") ?: ""
             buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
             buildConfigField("String", "PRIVATE_ACCESS_COOKIE", "\"$privateCookie\"")
-            buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
-            buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnon\"")
             buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
         }
     }

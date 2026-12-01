@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomExerciseEntity::class,
         SessionDraftEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 abstract class MwDatabase : RoomDatabase() {
@@ -244,6 +244,15 @@ abstract class MwDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_logs ADD COLUMN ownerId TEXT")
+                db.execSQL(
+                    "UPDATE workout_logs SET ownerId = '' WHERE syncStatus != 'pending' OR revision != 1 OR deletedAt IS NOT NULL",
+                )
+            }
+        }
+
         fun get(context: Context): MwDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -262,6 +271,7 @@ abstract class MwDatabase : RoomDatabase() {
                         MIGRATION_8_9,
                         MIGRATION_9_10,
                         MIGRATION_10_11,
+                        MIGRATION_11_12,
                     )
                     .build()
                     .also { instance = it }

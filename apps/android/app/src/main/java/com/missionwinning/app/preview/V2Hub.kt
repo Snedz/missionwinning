@@ -36,7 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.missionwinning.app.R
 import com.missionwinning.core.data.MwRepository
 import com.missionwinning.core.data.SessionDraftRepository
-import com.missionwinning.core.data.WorkoutLogEntity
 import com.missionwinning.core.model.ExerciseCatalog
 import com.missionwinning.core.model.WeightUnits
 import com.missionwinning.core.network.CoachPlanDto
@@ -225,9 +224,8 @@ internal fun V2History(
     onRoutines: () -> Unit,
     onCatalog: () -> Unit,
 ) {
-    val workouts by produceState<List<WorkoutLogEntity>?>(null, repository) {
-        value = repository.workoutsSince(Instant.EPOCH.toString())
-    }
+    val history = remember(repository) { repository.observeWorkoutHistory() }
+    val workouts by history.collectAsStateWithLifecycle(initialValue = null)
     V2Theme {
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding()

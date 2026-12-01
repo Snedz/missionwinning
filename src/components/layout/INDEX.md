@@ -21,6 +21,7 @@
 | `LegalNav.tsx` | Privacy / terms / DMCA nav |
 | `HeaderAuthChip.tsx` | Sign-in avatar chip. F-017 (`.766` / `.762`): hidden until the first workout; never on `/active`. `getUser` only when the chip may show. |
 | `PageTransition.tsx` | Route transition animation |
+| `WebThemeListener.tsx` | Synchronizes System appearance with the OS when the web preview is enabled |
 | `../ui/AdaptiveOverlay.tsx` | Compact bottom sheet / md+ centered dialog |
 | `StaggerReveal.tsx` | Staggered entrance motion |
 | `OnlineStatusBanner.tsx` | Offline/sync banner |

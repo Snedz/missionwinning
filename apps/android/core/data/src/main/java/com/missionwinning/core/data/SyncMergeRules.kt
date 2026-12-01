@@ -1,5 +1,24 @@
 package com.missionwinning.core.data
 
+import com.missionwinning.core.network.SyncPrefsDto
+
+internal fun mergePrefChanges(local: SyncPrefsDto, baseline: SyncPrefsDto, remote: SyncPrefsDto): SyncPrefsDto =
+    remote.copy(
+        weightUnit = if (local.weightUnit != baseline.weightUnit) local.weightUnit else remote.weightUnit,
+        defaultRestSeconds = if (local.defaultRestSeconds != baseline.defaultRestSeconds) local.defaultRestSeconds else remote.defaultRestSeconds,
+        equipment = if (local.equipment != baseline.equipment) local.equipment else remote.equipment,
+        barWeightKg = if (local.barWeightKg != baseline.barWeightKg) local.barWeightKg else remote.barWeightKg,
+        barWeightLb = if (local.barWeightLb != baseline.barWeightLb) local.barWeightLb else remote.barWeightLb,
+    )
+
+internal fun SyncPrefsDto.withPendingPrefs(changes: Map<String, String>): SyncPrefsDto = copy(
+    weightUnit = changes[MwRepository.KEY_WEIGHT_UNIT] ?: weightUnit,
+    defaultRestSeconds = changes[MwRepository.KEY_DEFAULT_REST]?.toIntOrNull() ?: defaultRestSeconds,
+    equipment = changes[MwRepository.KEY_EQUIPMENT] ?: equipment,
+    barWeightKg = changes[MwRepository.KEY_BAR_KG]?.toDoubleOrNull() ?: barWeightKg,
+    barWeightLb = changes[MwRepository.KEY_BAR_LB]?.toDoubleOrNull() ?: barWeightLb,
+)
+
 /**
  * Pure sync merge / outbox policy — unit-tested without Room.
  * Used by [SyncEngine]; keep behavior identical when changing the engine.

@@ -1,7 +1,10 @@
 package com.missionwinning.core.data
 
+import androidx.room.withTransaction
 import com.missionwinning.core.network.MobileApiClient
 import java.util.UUID
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * On-device preferences + anonymous telemetry (Room prefs table).
@@ -64,7 +67,7 @@ class PrefsRepository(
     suspend fun weightUnit(): String = dao.getPref(MwRepository.KEY_WEIGHT_UNIT) ?: "kg"
 
     suspend fun setWeightUnit(unit: String) {
-        dao.setPref(PrefEntity(MwRepository.KEY_WEIGHT_UNIT, unit))
+        setSyncedPref(MwRepository.KEY_WEIGHT_UNIT, unit)
     }
 
     suspend fun defaultRestSeconds(): Int {
@@ -73,11 +76,9 @@ class PrefsRepository(
     }
 
     suspend fun setDefaultRestSeconds(seconds: Int) {
-        dao.setPref(
-            PrefEntity(
-                MwRepository.KEY_DEFAULT_REST,
-                MwRepository.normalizeRestSeconds(seconds).toString(),
-            ),
+        setSyncedPref(
+            MwRepository.KEY_DEFAULT_REST,
+            MwRepository.normalizeRestSeconds(seconds).toString(),
         )
     }
 
@@ -101,11 +102,9 @@ class PrefsRepository(
         )
 
     suspend fun setEquipmentProfile(profile: String) {
-        dao.setPref(
-            PrefEntity(
-                MwRepository.KEY_EQUIPMENT,
-                LocalCoachSeed.normalizeEquipment(profile),
-            ),
+        setSyncedPref(
+            MwRepository.KEY_EQUIPMENT,
+            LocalCoachSeed.normalizeEquipment(profile),
         )
     }
 
@@ -145,20 +144,31 @@ class PrefsRepository(
         dao.getPref(MwRepository.KEY_BAR_KG)?.toDoubleOrNull()?.takeIf { it > 0 } ?: 20.0
 
     suspend fun setBarWeightKg(kg: Double) {
-        dao.setPref(PrefEntity(MwRepository.KEY_BAR_KG, kg.coerceAtLeast(0.0).toString()))
-        bumpPrefsRevision()
+        setSyncedPref(MwRepository.KEY_BAR_KG, kg.coerceAtLeast(0.0).toString())
     }
 
     suspend fun barWeightLb(): Double =
         dao.getPref(MwRepository.KEY_BAR_LB)?.toDoubleOrNull()?.takeIf { it > 0 } ?: 45.0
 
     suspend fun setBarWeightLb(lb: Double) {
-        dao.setPref(PrefEntity(MwRepository.KEY_BAR_LB, lb.coerceAtLeast(0.0).toString()))
-        bumpPrefsRevision()
+        setSyncedPref(MwRepository.KEY_BAR_LB, lb.coerceAtLeast(0.0).toString())
     }
 
-    private suspend fun bumpPrefsRevision() {
+    private suspend fun setSyncedPref(key: String, value: String) = db.withTransaction {
+        if (dao.getPref(key) == value) return@withTransaction
+        dao.setPref(PrefEntity(key, value))
         val rev = (dao.getPref(SyncEngine.KEY_PREFS_REVISION)?.toIntOrNull() ?: 0) + 1
         dao.setPref(PrefEntity(SyncEngine.KEY_PREFS_REVISION, rev.toString()))
+        val ownerId = dao.getPref(TokenStore.KEY_USER_ID)?.takeIf(String::isNotBlank)
+        if (ownerId != null) dao.savePendingPrefs(ownerId, dao.pendingPrefs(ownerId) + (key to value))
     }
 }
+
+internal suspend fun MwDao.pendingPrefs(ownerId: String): Map<String, String> =
+    getPref(pendingPrefsKey(ownerId))?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty()
+
+internal suspend fun MwDao.savePendingPrefs(ownerId: String, pending: Map<String, String>) {
+    setPref(PrefEntity(pendingPrefsKey(ownerId), Json.encodeToString(pending)))
+}
+
+private fun pendingPrefsKey(ownerId: String) = "account:$ownerId:pending_prefs"
