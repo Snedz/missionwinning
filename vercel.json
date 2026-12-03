@@ -1,5 +1,10 @@
 {
-  "ignoreCommand": "echo \"$VERCEL_GIT_COMMIT_MESSAGE\" | grep -Fq '[skip vercel]'",
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_AUTHOR_LOGIN\" = \"dependabot[bot]\" ] || case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*) true;; *) false;; esac || echo \"$VERCEL_GIT_COMMIT_MESSAGE\" | grep -Fq '[skip vercel]'; then exit 0; else exit 1; fi",
+  "git": {
+    "deploymentEnabled": {
+      "dependabot/**": false
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
