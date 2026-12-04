@@ -14,6 +14,10 @@ Full API table: [docs/API_MOBILE.md](../../docs/API_MOBILE.md) · OpenAPI: [docs
 
 On any API failure (403/network), repository falls back to Room seed/cache.
 
+Opening Coach uses the signed-in account's saved training timezone. The first online open initializes it with the device's IANA timezone; travel does not change it. Apply the web `20261130_coach_account_week.sql` migration before shipping this client so authenticated Coach opens can resolve the shared week.
+
+Guests use the device-local Monday. A signed-in offline open keeps the cached week; reopen or refresh Coach after reconnecting to reconcile. A new week is built from Room workout history, and the prior plan (including completed sessions and loads) is retained in Room. Workout history and draft storage are unchanged.
+
 ## Offline parity baseline
 
 `:core:data:testDebugUnitTest` runs `CoachParityTest` against the same cold-start and mixed-unit histories used for the web comparison. The fixture is generated here from `buildCoachContextFromInputs` and `generateWeek` in this repository, not from v2. The generator converts fixture units at the input boundary; it does not change how the web app reads its own history.
@@ -52,7 +56,7 @@ cd apps/android
 ./gradlew :app:installDebug
 ```
 
-5. Pull-to-refresh on **Today** (or Coach resume) to prefer network plan when online.
+5. Open **Coach** after reconnecting to reconcile the signed-in training week. **Today** reads the cached plan.
 6. Finish a workout → outbox flushes when online + cookie valid.
 
 ## Smoke without Android

@@ -9,6 +9,7 @@ import androidx.test.uiautomator.Until
 import com.missionwinning.app.MainActivity
 import com.missionwinning.app.nav.RepoEntryPoint
 import com.missionwinning.core.data.CoachPlanEntity
+import com.missionwinning.core.data.LocalCoachSeed
 import com.missionwinning.core.data.MwDatabase
 import com.missionwinning.core.data.MwRepository
 import com.missionwinning.core.data.SessionDraftRepository
@@ -24,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -182,12 +184,13 @@ class ShellUpgradeTest {
     }
 
     @Test fun finishingResumedDraftDoesNotCompleteReusedSessionIdInNewWeek() {
-        val name = startCoachDraft("2026-11-23")
+        val week = LocalCoachSeed.weekStartMonday()
+        val name = startCoachDraft(week)
         device.pressBack()
         await("Leave workout").click()
         await("Resume workout")
-        assertEquals("2026-11-23", runBlocking { coachEntry().drafts().load()?.planWeekStart })
-        val newPlan = runBlocking { installCoachWeek("2026-11-30", name) }
+        assertEquals(week, runBlocking { coachEntry().drafts().load()?.planWeekStart })
+        val newPlan = runBlocking { installCoachWeek(LocalDate.parse(week).plusWeeks(1).toString(), name) }
         await("Resume workout").click()
         val workout = finishCoachDraft(name)
         assertEquals(newPlan, runBlocking { cachedCoachPlan() })
@@ -215,12 +218,13 @@ class ShellUpgradeTest {
     }
 
     @Test fun finishingSameWeekCoachDraftCompletesAssignment() {
-        val name = startCoachDraft("2026-11-23")
+        val week = LocalCoachSeed.weekStartMonday()
+        val name = startCoachDraft(week)
         val workout = finishCoachDraft(name)
         val plan = runBlocking { cachedCoachPlan() }
         assertEquals("done", plan.sessions.single().status)
         assertEquals(2, plan.revision)
-        runBlocking { coachEntry().repository().markSessionDone("seed-mon", workout.id, "2026-11-23") }
+        runBlocking { coachEntry().repository().markSessionDone("seed-mon", workout.id, week) }
         assertEquals(plan, runBlocking { cachedCoachPlan() })
     }
 

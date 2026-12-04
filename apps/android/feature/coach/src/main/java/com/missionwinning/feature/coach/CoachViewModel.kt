@@ -10,6 +10,7 @@ import com.missionwinning.core.data.MwRepository
 import com.missionwinning.core.data.PremiumPurchaseGateway
 import com.missionwinning.core.model.CoachDepth
 import com.missionwinning.core.model.CoachProvider
+import com.missionwinning.core.model.WorkoutStats
 import com.missionwinning.core.network.CoachPlanResponseDto
 import com.missionwinning.core.network.PlanExerciseDto
 import com.missionwinning.core.network.PlanSessionDto
@@ -42,6 +43,7 @@ data class SessionWhyUi(
 
 data class CoachUiState(
     val plan: CoachPlanResponseDto? = null,
+    val todayOffset: Int = WorkoutStats.mondayBasedOffset(),
     val loading: Boolean = true,
     val message: String? = null,
     val signedIn: Boolean = false,
@@ -96,15 +98,14 @@ class CoachViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _local.update { it.copy(loading = true, message = null) }
-            val plan = repository.ensureCoachPlan(
-                preferNetwork = authRepository.accessTokenOrNull() != null,
-            )
+            val plan = repository.openCoach()
+            val todayOffset = WorkoutStats.mondayBasedOffset(repository.coachToday())
             if (authRepository.accessTokenOrNull() != null) {
                 runCatching { authRepository.refreshPremium() }
             }
             billing.refreshOffers()
             _local.update {
-                it.copy(plan = plan, loading = false)
+                it.copy(plan = plan, todayOffset = todayOffset, loading = false)
             }
         }
     }

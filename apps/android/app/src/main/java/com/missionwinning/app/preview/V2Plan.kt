@@ -22,7 +22,7 @@ internal data class V2Change(
     val targets: List<V2TargetChange>,
 )
 
-internal fun CoachPlanDto.nextSession(today: Int = WorkoutStats.mondayBasedOffset()): PlanSessionDto? =
+internal fun CoachPlanDto.nextSession(today: Int): PlanSessionDto? =
     WorkoutStats.pickNextSession(sessions.filter { it.exercises.isNotEmpty() }, today, { it.dayOffset }, { it.status })
 
 internal fun CoachPlanDto.nextTargetsFor(

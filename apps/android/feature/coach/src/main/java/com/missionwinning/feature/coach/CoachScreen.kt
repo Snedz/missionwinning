@@ -59,7 +59,7 @@ fun CoachScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val planResp = state.plan
-    val todayOffset = ((LocalDate.now().dayOfWeek.value + 6) % 7)
+    val todayOffset = state.todayOffset
     val weekStart = planResp?.plan?.weekStart
     val todaySession = planResp?.plan?.sessions?.firstOrNull {
         (it.status == "planned" || it.status == "swapped") &&

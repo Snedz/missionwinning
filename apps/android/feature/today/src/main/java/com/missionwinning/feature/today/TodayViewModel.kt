@@ -66,6 +66,7 @@ data class TodayUiState(
     val coachInsight: String? = null,
     /** Optional steps today from Health Connect (null = off / unavailable). */
     val stepsToday: Long? = null,
+    val coachTodayOffset: Int = WorkoutStats.mondayBasedOffset(),
 ) {
     /** Prefer today's planned/swapped session, else first open session of the week. */
     val next: PlanSessionDto?
@@ -73,7 +74,7 @@ data class TodayUiState(
             val sessions = plan?.plan?.sessions.orEmpty()
             return WorkoutStats.pickNextSession(
                 sessions = sessions,
-                todayOffset = WorkoutStats.mondayBasedOffset(),
+                todayOffset = coachTodayOffset,
                 dayOffset = { it.dayOffset },
                 status = { it.status },
             )
@@ -132,6 +133,7 @@ class TodayViewModel @Inject constructor(
             }
             _state.value = TodayUiState(
                 plan = plan,
+                coachTodayOffset = WorkoutStats.mondayBasedOffset(repository.coachToday()),
                 workouts = repository.workoutCount(),
                 recent = rows.map { it.toUi(unit) },
                 weekStats = weekStats,
