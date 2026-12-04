@@ -14,6 +14,27 @@ import {
   subscribe,
 } from '@/lib/sync/outbox';
 import { __resetForTests as resetStorage } from '@/lib/storage/safeStorage';
+import { requestAccountCoachWeek } from '@/lib/coachSync';
+
+test('a Coach calendar request wakes an idle outbox subscriber', async () => {
+  const restore = installStorage();
+  __resetForTests();
+  try {
+    await flush();
+    assert.equal(msUntilNextAttempt(), null);
+    const waits: Array<number | null> = [];
+    const unsubscribe = subscribe(() => waits.push(msUntilNextAttempt()));
+    try {
+      requestAccountCoachWeek('athlete');
+      assert.deepEqual(waits, [null, 0]);
+    } finally {
+      unsubscribe();
+    }
+  } finally {
+    __resetForTests();
+    restore();
+  }
+});
 
 function installStorage(): () => void {
   const map = new Map<string, string>();

@@ -30,6 +30,7 @@
 | `20260814_social_messages.sql` | Shared Garage rooms + presence + reports (signed-in; guests local) |
 | `20260814_feedback_reviews.sql` | Founder ratings on tester notes (`class` + dest). Applied 2026-08-14 |
 | `20260824_profiles_open_session.sql` | `profiles.open_session` jsonb — in-progress Train session (`.958`). Not applied |
+| `20261130_coach_account_week.sql` | Signed-in Coach calendar: initialize the training timezone once and calculate Monday in that zone; [rollback-only proof](checks/coach_account_week_proof.sql) |
 
 ## Key tables
 

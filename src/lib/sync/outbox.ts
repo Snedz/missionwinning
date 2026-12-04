@@ -24,6 +24,7 @@ export type OutboxKind =
   | 'workout.upsert'
   | 'workout.active'
   | 'coach.plan'
+  | 'coach.account-week'
   | 'journey.state'
   | 'leaderboard.push'
   | 'pft.push'

@@ -33,6 +33,7 @@ export interface PlanSession {
   exercises: PlanExercise[];
   estMinutes: number;
   status: SessionStatus;
+  completedWorkoutId?: string;
   /** Discrete training intent (.1067). Optional; derived when missing. */
   conceptId?: CoachConceptId;
 }

@@ -7,6 +7,7 @@ import { buildSession, compatibleSessionCandidates, estimateMinutes, planExercis
 import { hashString, mulberry32 } from '@/lib/coach/rng';
 import { equipmentMatches } from '@/lib/coach/equipment';
 import { listGarageSwaps } from '@/lib/workout/garageSwap';
+import { calendarDaysBetween, localDateKeyFromIso, zonedDateKey } from '@/lib/time/localDate';
 
 export function recoverySession(dayOffset: number, weekStart: string): PlanSession {
   const rng = mulberry32(hashString(`${weekStart}-recovery-${dayOffset}`));
@@ -67,23 +68,29 @@ function overlapRatio(a: Set<MuscleGroup>, b: Set<MuscleGroup>): number {
 export function markSessionsFromExternalWorkouts(
   plan: CoachPlan,
   history: CompletedWorkoutLog[],
-  weekStart: string
+  weekStart: string,
+  timezone?: string
 ): CoachPlan {
-  const start = new Date(`${weekStart}T00:00:00`);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-
-  const weekLogs = history.filter((log) => {
-    const d = new Date(log.completedAt);
-    return d >= start && d < end;
-  });
+  const inWeek = (iso: string) => {
+    const date = timezone ? zonedDateKey(new Date(iso), timezone) : localDateKeyFromIso(iso);
+    const offset = calendarDaysBetween(weekStart, date);
+    return offset >= 0 && offset < 7;
+  };
+  const weekLogs = history.filter((log) => inWeek(log.startedAt) && inWeek(log.completedAt));
 
   if (!weekLogs.length) return plan;
 
   const sessions = plan.sessions.map((s) => ({ ...s }));
+  const matched = new Set(sessions.map((session) => session.completedWorkoutId));
+  const legacyCompleted = sessions
+    .filter((session) => session.status === 'done' && !session.completedWorkoutId)
+    .map(sessionMuscleSet);
 
   for (const log of weekLogs) {
+    const workoutId = log.clientId ?? log.id;
+    if (matched.has(workoutId)) continue;
     const logMuscles = workoutMuscleSet(log);
+    if (legacyCompleted.some((muscles) => overlapRatio(muscles, logMuscles) >= 0.6)) continue;
     let bestIdx = -1;
     let bestRatio = 0;
     for (let i = 0; i < sessions.length; i++) {
@@ -95,14 +102,26 @@ export function markSessionsFromExternalWorkouts(
       }
     }
     if (bestIdx >= 0 && bestRatio >= 0.6) {
-      sessions[bestIdx] = { ...sessions[bestIdx], status: 'done' };
+      sessions[bestIdx] = { ...sessions[bestIdx], status: 'done', completedWorkoutId: workoutId };
+      matched.add(workoutId);
     }
   }
 
   return { ...plan, sessions };
 }
 
-export function adaptPlan(plan: CoachPlan, ctx: CoachContext, today: string): CoachPlan {
+export function reconcileArchivedCompletions(
+  plan: CoachPlan,
+  history: CompletedWorkoutLog[],
+  timezone: string,
+): CoachPlan {
+  const matched = markSessionsFromExternalWorkouts(plan, history, plan.weekStart, timezone);
+  return matched.sessions.some((session, index) => session.status !== plan.sessions[index]?.status)
+    ? { ...matched, revision: plan.revision + 1 }
+    : plan;
+}
+
+export function adaptPlan(plan: CoachPlan, ctx: CoachContext, today: string, timezone?: string): CoachPlan {
   const weekStart = plan.weekStart;
   const todayOffset = todayDayOffset(weekStart, today);
   let sessions = plan.sessions.map((s) => ({ ...s }));
@@ -243,7 +262,7 @@ export function adaptPlan(plan: CoachPlan, ctx: CoachContext, today: string): Co
     }
   }
 
-  sessions = markSessionsFromExternalWorkouts({ ...plan, sessions }, ctx.history, weekStart).sessions;
+  sessions = markSessionsFromExternalWorkouts({ ...plan, sessions }, ctx.history, weekStart, timezone).sessions;
 
   /*
    * `.207` — the revision is a claim, so it must be earned.

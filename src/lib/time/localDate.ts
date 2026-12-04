@@ -33,6 +33,24 @@ export function localDateKey(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Calendar date in a saved IANA timezone, independent of the device timezone. */
+export function zonedDateKey(instant: Date, timezone: string): string {
+  if (Number.isNaN(instant.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(instant);
+  const part = (name: string) => parts.find(({ type }) => type === name)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function calendarDaysBetween(start: string, end: string): number {
+  const ordinal = (key: string) => {
+    const [year, month, day] = key.split('-').map(Number);
+    return Date.UTC(year!, month! - 1, day!) / 86_400_000;
+  };
+  return ordinal(end) - ordinal(start);
+}
+
 /**
  * Is `value` a well-formed `YYYY-MM-DD` local date key?
  *
