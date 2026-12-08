@@ -29,4 +29,11 @@ describe('mergeCoachPlans', () => {
     assert.equal(mergeCoachPlans(low, high), high);
     assert.equal(mergeCoachPlans(high, low), high);
   });
+
+  it('keeps the current week even if a late previous-week write has a higher revision', () => {
+    const previous = plan(100, '2026-07-06');
+    const current = plan(1, '2026-07-13');
+    assert.equal(mergeCoachPlans(previous, current), current);
+    assert.equal(mergeCoachPlans(current, previous), current);
+  });
 });

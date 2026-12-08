@@ -8,7 +8,7 @@
  */
 
 import type { CompletedWorkoutLog } from '@/types';
-import { adaptPlan, sessionsMateriallyEqual } from '@/lib/coach/adapt';
+import { adaptPlan, reconcileArchivedCompletions, sessionsMateriallyEqual } from '@/lib/coach/adapt';
 import {
   deriveCoachConceptFromSession,
   formatVictoryNextEnvCite,
@@ -23,7 +23,10 @@ import {
 } from '@/lib/coach/storage';
 import type { CoachPlan } from '@/lib/coach/types';
 import { historyForWeek } from '@/lib/workout/startHistoryFrom';
-import { localDateKey } from '@/lib/time/localDate';
+import { calendarDaysBetween, localDateKey } from '@/lib/time/localDate';
+import { loggerEventSource } from '@/lib/authPresence';
+import { readAccountCoachWeek } from '@/lib/coachSync';
+import { readStorageOwner } from '@/lib/storage/athleteLocalState';
 
 /** Athlete-facing EN floor — keep plain; Victory i18n may wrap later. */
 export const VICTORY_NEXT_ENV_CITE_DEFAULT =
@@ -92,10 +95,23 @@ export function adaptPlanAfterFinishedLog(input: {
 } {
   const existing = loadPlan();
   if (!existing) return { wroteNextEnv: false, plan: null };
+  const owner = readStorageOwner();
+  const accountWeek = owner ? readAccountCoachWeek(owner) : null;
+  if (!accountWeek && (owner || loggerEventSource() === 'account')) {
+    return { wroteNextEnv: false, plan: existing };
+  }
 
-  const base = readLocalCoachContext(historyForWeek(input.historyAfter));
+  const history = historyForWeek(input.historyAfter);
+  const today = input.today ?? accountWeek?.today ?? localDateKey();
+  if (accountWeek && calendarDaysBetween(existing.weekStart, today) >= 7) {
+    const prior = reconcileArchivedCompletions(existing, history, accountWeek.timezone);
+    if (prior !== existing) savePlan(prior);
+    return { wroteNextEnv: false, plan: prior };
+  }
+
+  const base = readLocalCoachContext(history);
   const ctx = { ...base, seedId: base.seedId ?? getOrCreateDeviceId() };
-  let next = adaptPlan(existing, ctx, input.today ?? localDateKey());
+  let next = adaptPlan(existing, ctx, today, accountWeek?.timezone);
   const wroteNextEnv = didAdaptWriteNextEnvFromLog({
     before: existing,
     after: next,

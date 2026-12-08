@@ -75,7 +75,7 @@ export function CoachPage({ askExerciseId }: CoachPageProps = {}) {
     swapSessionExercise,
     applyPlateauSwap,
     undoPlateauSwap,
-  } = useCoachPlan();
+  } = useCoachPlan(true);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const weekDose = plan ? summarizeWeekDose(plan) : null;

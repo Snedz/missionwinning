@@ -13,7 +13,30 @@ import {
   localIsoWeekKey,
   isoWeekOffset,
   mondayOfIsoWeek,
+  zonedDateKey,
+  calendarDaysBetween,
 } from '@/lib/time/localDate';
+
+describe('Coach account calendar boundaries', () => {
+  it('sees Monday in UTC+14 while UTC−10 is still Sunday', () => {
+    const instant = new Date('2026-07-05T12:00:00Z');
+    const east = zonedDateKey(instant, 'Pacific/Kiritimati');
+    const west = zonedDateKey(instant, 'Pacific/Honolulu');
+    assert.equal(east, '2026-07-06');
+    assert.equal(west, '2026-07-05');
+    assert.equal(calendarDaysBetween('2026-07-06', east), 0);
+    assert.equal(calendarDaysBetween('2026-07-06', west), -1);
+  });
+
+  it('counts seven calendar days across a 167-hour spring-forward week', () => {
+    const zone = 'America/New_York';
+    const start = zonedDateKey(new Date('2026-03-02T05:00:00Z'), zone);
+    const end = zonedDateKey(new Date('2026-03-09T04:00:00Z'), zone);
+    assert.equal(start, '2026-03-02');
+    assert.equal(end, '2026-03-09');
+    assert.equal(calendarDaysBetween(start, end), 7);
+  });
+});
 
 /**
  * The bands that actually broke.

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { flush, msUntilNextAttempt, retryStuck } from '@/lib/sync/outbox';
+import { flush, msUntilNextAttempt, retryStuck, subscribe } from '@/lib/sync/outbox';
 import { registerWorkoutSyncHandler } from '@/lib/sync/workoutSync';
 import { registerOpenSessionSyncHandler } from '@/lib/sync/openSessionSync';
 import { registerCoachSyncHandler } from '@/lib/coachSync';
@@ -63,12 +63,14 @@ export function useOutboxDrain(): void {
       if (document.visibilityState === 'visible') run();
     };
 
+    const unsubscribe = subscribe(scheduleNext);
     run();
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       cancelled = true;
+      unsubscribe();
       if (timer) clearTimeout(timer);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
