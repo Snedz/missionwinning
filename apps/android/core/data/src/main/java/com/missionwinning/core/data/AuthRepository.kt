@@ -44,6 +44,14 @@ class AuthRepository(
 
     internal suspend fun hasStoredSession(): Boolean = tokenStore.load() != null
 
+    suspend fun coachAccountWeek(userId: String, deviceTimezone: String) =
+        ensureFreshAccessToken()?.let { token ->
+            val session = tokenStore.load()
+            if (session?.userId == userId && session.accessToken == token) {
+                authClient.coachAccountWeek(token, deviceTimezone).getOrNull()
+            } else null
+        }
+
     val isConfigured: Boolean get() = authClient.isConfigured
 
     /** Load disk session into memory (call from Application onCreate). */
@@ -81,27 +89,38 @@ class AuthRepository(
      * Ensure a non-expired access token when signed in.
      * On hard failure, signs out of tokens only (local logs kept).
      */
-    suspend fun ensureFreshAccessToken(): String? = refreshMutex.withLock {
+    suspend fun ensureFreshAccessToken(): String? {
         val current = tokenStore.load() ?: run {
             sessionRef.set(null)
-            return@withLock null
+            return null
         }
         if (!current.needsRefresh()) {
             sessionRef.set(current)
-            return@withLock current.accessToken
+            return current.accessToken
         }
-        val refreshed = authClient.refresh(current.refreshToken).getOrElse { failure ->
-            if (failure is CancellationException) throw failure
-            sessionRef.set(null)
-            if (failure is SessionRefreshHttpException && failure.statusCode in setOf(400, 401)) {
-                tokenStore.clear()
-                _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
+        return refreshMutex.withLock {
+            val again = tokenStore.load() ?: return@withLock null
+            if (!again.needsRefresh()) {
+                sessionRef.set(again)
+                return@withLock again.accessToken
             }
-            return@withLock null
+            val refreshed = authClient.refresh(again.refreshToken).getOrElse { failure ->
+                if (failure is CancellationException) throw failure
+                if (tokenStore.load() != again) return@withLock null
+                if (failure is SessionRefreshHttpException && failure.statusCode in setOf(400, 401)) {
+                    tokenStore.clear()
+                    sessionRef.set(null)
+                    _state.value = AuthUiSnapshot(configured = authClient.isConfigured)
+                } else {
+                    sessionRef.set(null)
+                }
+                return@withLock null
+            }
+            if (tokenStore.load() != again) return@withLock null
+            tokenStore.save(refreshed)
+            applySession(refreshed)
+            refreshed.accessToken
         }
-        tokenStore.save(refreshed)
-        applySession(refreshed)
-        refreshed.accessToken
     }
 
     suspend fun refreshPremium(): PremiumStatusDto {

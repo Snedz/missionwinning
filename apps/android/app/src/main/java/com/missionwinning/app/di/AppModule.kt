@@ -102,7 +102,8 @@ object AppModule {
         db: MwDatabase,
         api: MobileApiClient,
         prefs: PrefsRepository,
-    ): CoachPlanRepository = CoachPlanRepository(db, api, prefs)
+        auth: AuthRepository,
+    ): CoachPlanRepository = CoachPlanRepository(db, api, prefs, auth::coachAccountWeek)
 
     @Provides
     @Singleton

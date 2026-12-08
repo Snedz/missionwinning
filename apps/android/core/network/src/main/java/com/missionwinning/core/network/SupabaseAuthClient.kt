@@ -3,6 +3,8 @@ package com.missionwinning.core.network
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -27,6 +29,22 @@ class SupabaseAuthClient(
 
     val isConfigured: Boolean
         get() = supabaseUrl.isNotBlank() && anonKey.isNotBlank()
+
+    suspend fun coachAccountWeek(accessToken: String, timezone: String): Result<CoachAccountWeek?> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                check(isConfigured)
+                val body = json.encodeToString(mapOf("device_timezone" to timezone))
+                val request = authRequest("/rest/v1/rpc/coach_account_week")
+                    .header("Authorization", "Bearer $accessToken")
+                    .post(body.toRequestBody(media))
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "coach_account_week ${response.code}" }
+                    json.decodeFromString<List<CoachAccountWeek>>(response.body!!.string()).singleOrNull()
+                }
+            }
+        }
 
     /**
      * Send a 6-digit email OTP. Supabase project must have email OTP enabled.
@@ -122,3 +140,10 @@ class SupabaseAuthClient(
 }
 
 class SessionRefreshHttpException(val statusCode: Int) : IllegalStateException("Session refresh failed ($statusCode)")
+
+@Serializable
+data class CoachAccountWeek(
+    val timezone: String,
+    val today: String,
+    @SerialName("week_start") val weekStart: String,
+)
